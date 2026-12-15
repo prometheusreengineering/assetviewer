@@ -1,0 +1,15 @@
+name: Feature request
+description: Suggest something the viewer could do or show.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why?
+      description: What it would let you do, e.g. a kind of cosmetic the viewer doesn't show yet.

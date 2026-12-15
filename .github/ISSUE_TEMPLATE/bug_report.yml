@@ -1,0 +1,49 @@
+name: Bug report
+description: A cosmetic looks wrong, doesn't load, or the viewer misbehaves.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! The viewer keeps the page you're on in its URL, so a link to it is often all it takes.
+  - type: dropdown
+    id: provider
+    attributes:
+      label: Which provider?
+      multiple: true
+      options: [Lunar Client, Dawn Client, Essential Mod, All of them]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead. A screenshot helps for anything drawn wrong.
+    validations:
+      required: true
+  - type: input
+    id: link
+    attributes:
+      label: Link
+      description: The viewer's URL on the page or cosmetic it happens on.
+      placeholder: https://assetviewer.prometheusreengineer.ing/#/lunar/cloak?item=...
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and operating system
+      placeholder: Chrome 140 on Windows 11
+    validations:
+      required: true
+  - type: textarea
+    id: console
+    attributes:
+      label: Console errors
+      description: Any errors in the browser's developer console (F12), if you can find them.
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched the existing issues.
+          required: true
