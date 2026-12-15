@@ -7,7 +7,7 @@ A feature-rich, unofficial and non-affiliated asset viewer for the cosmetic prov
 [assetviewer.prometheusreengineer.ing](https://assetviewer.prometheusreengineer.ing).
 
 [![Discord](https://img.shields.io/discord/1197794960985043034?style=for-the-badge&label=Discord&color=rgb(88%2C%20101%2C%20242)%20)](https://discord.gg/BFDWmPfmXg)
-[![Tests](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fprometheusreengineering%2Fassetviewer%2Fbadges%2Funit-tests.json&style=for-the-badge)](https://github.com/prometheusreengineering/assetviewer/actions/workflows/ci.yml)
+[![Unit tests](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fprometheusreengineering%2Fassetviewer%2Fbadges%2Funit-tests.json&style=for-the-badge)](https://github.com/prometheusreengineering/assetviewer/actions/workflows/ci.yml)
 [![Coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fprometheusreengineering%2Fassetviewer%2Fbadges%2Fcoverage.json&style=for-the-badge)](https://github.com/prometheusreengineering/assetviewer/actions/workflows/ci.yml)
 
 ## Features
@@ -29,15 +29,17 @@ A feature-rich, unofficial and non-affiliated asset viewer for the cosmetic prov
 - Runs entirely in the browser; downloaded files are cached locally.
 
 
-## Contributing
+## Building from source
 
-Building, testing and releasing: [CONTRIBUTING.md](CONTRIBUTING.md). Questions go to the [Discord](https://discord.gg/BFDWmPfmXg).
+[CONTRIBUTING.md](CONTRIBUTING.md) has the details: building, tests, CI, the rules and releasing.
 
 ## Disclaimer
 
 This project is intended for educational purposes only. We are not responsible for any damage caused by this project.
 
-Assets belong to their respective owners. This project is not affiliated with Lunar Client, Moonsworth, Dawn Client, Essential Mod or ModCore.
+The asset viewer is not affiliated with or endorsed by Lunar Client (Moonsworth), Dawn Client (Feather), Essential Mod
+(ModCore) or their developers. Their cosmetics and assets belong to their owners. Nothing of Essential Mod's is hosted
+here: the viewer reads it from your own installation, in your browser.
 
 ## License
 
