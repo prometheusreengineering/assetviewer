@@ -1,7 +1,38 @@
+name: CI
+
+# The type check and every test (unit, dom, browser, and the live tests against Lunar Client's and Dawn Client's
+# real CDNs), with coverage. Every branch but main also gets a preview on workers.dev once its tests pass. A release
+# is release.yml, on a v tag.
+#
+# Results reach the commit through pr-report.yml, which posts the Tests and Coverage check runs from this run's
+# artifacts (no comments), keeps an issue open while the daily run fails, and updates the badges from main's runs:
+# this workflow itself only reads.
+
 on:
-  # Every branch and every tag; a v* tag also deploys, other branches than main get a preview.
   push:
+    # Not tags: release.yml covers them.
+    branches: ["**"]
+    # The same list as the Prometheus patches, the loader, minecraft-lib, jsonproxy and verity, plus the release's
+    # own files.
+    paths-ignore: &unaffected
+      # Nothing the build or tests read: docs, git and GitHub settings, and local development setup (IntelliJ, Nix,
+      # direnv). Not .gitattributes, which changes the checkout's line endings.
+      - "**.md"
+      - LICENSE
+      - "**/.gitignore"
+      - .github/ISSUE_TEMPLATE/**
+      - .idea/**
+      - .run/**
+      - flake.nix
+      - flake.lock
+      - .envrc
+      - .github/release-notes/**
+      - .github/workflows/release.yml
   pull_request:
+    paths-ignore: *unaffected
+  # Lunar Client and Dawn Client change their CDNs with no change here, and the live tests read them: test daily too.
+  schedule:
+    - cron: "17 5 * * *"
   # A manual run always runs the tests, even if the same files passed before.
   workflow_dispatch:
 
@@ -11,17 +42,16 @@ permissions:
   actions: read
   pull-requests: read
 
-# The same commit pushed as main and as a tag together: the second run waits for the first and then finds its pass.
+# A branch and its merge pushed together: the second run waits for the first and then finds its pass.
 concurrency:
-  group: ci-${{ github.sha }}
+  group: ci-${{ github.sha }}-${{ github.event_name }}
   cancel-in-progress: false
 
 jobs:
-  # The tree hash names the exact files. A merge of an up-to-date branch, a squash of it, or a tag on a
-  # tested commit has the same tree as a commit whose `test` job already ran, so `test` isn't run again:
-  # an earlier pass skips it, an earlier failure fails this job (unless this is a re-run).
-  # Candidates: this commit (tag), its parents (merge commit), the heads of its PRs (squash).
-  # Only push runs on this repo count: a fork's PR run executes the fork's own copy of this workflow.
+  # The tree hash names the exact files. A merge of an up-to-date branch or a squash of it has the same tree as a
+  # commit whose `test` job already ran, so `test` isn't run again: an earlier pass skips it, an earlier failure fails
+  # this job (unless this is a re-run). Candidates: this commit, its parents (merge commit), the heads of its PRs
+  # (squash). Only runs on this repo count: a fork's PR run executes the fork's own copy of this workflow.
   check:
     # A PR from a branch of this repo is already tested by the push run (its checks show on the PR);
     # only PRs from forks need their own run. Skipping this job skips `test` too.
@@ -33,9 +63,9 @@ jobs:
     steps:
       - name: Look for an earlier pass on the same files
         id: seen
-        # A manual run always tests.
-        if: github.event_name != 'workflow_dispatch'
-        uses: actions/github-script@v7
+        # Manual and daily runs always test: the CDNs the live tests read change on their own.
+        if: github.event_name == 'push' || github.event_name == 'pull_request'
+        uses: actions/github-script@v9
         with:
           script: |
             const { owner, repo } = context.repo
@@ -66,7 +96,7 @@ jobs:
               // "Re-run jobs" means try again: the live tests can fail because of a CDN, not the code.
               core.info(`Re-run: testing again despite the earlier failure ${run.html_url}`)
             } else {
-              // Failing here skips `test` and `deploy`, and the run shows red like the one it repeats.
+              // Failing here skips `test` and `preview`, and the run shows red like the one it repeats.
               core.setFailed(`These exact files (tree ${head.tree.sha}) already failed: ${run.html_url}. Not testing them again; push a change, or use "Re-run jobs" to retry.`)
             }
 
@@ -76,8 +106,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          # main too, for the lines a branch changed since it left main (the Coverage check).
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
           cache: npm
@@ -86,62 +120,57 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Type check
         run: npx vue-tsc -b
-      # unit + dom + browser projects; the live tests read the real Lunar CDN
+      # unit + dom + browser projects; the live tests read the real CDNs
       - name: Tests
-        run: npm run test:coverage
-      - uses: actions/upload-artifact@v4
-        if: always()
+        run: npm run test:coverage -- --reporter=default --reporter=junit --outputFile.junit=test-results/junit.xml
+      - name: Coverage summary
+        if: ${{ !cancelled() && hashFiles('coverage/lcov.info') != '' }}
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          mkdir -p coverage-summary
+          python3 -I .github/scripts/lcov_jacoco.py coverage/lcov.info coverage/jacoco.xml
+          # A fork's pull request: its base. A branch of this repo: where it left main.
+          if [ -z "$BASE" ] && [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" != refs/heads/main ]; then
+            BASE=$(git merge-base origin/main HEAD || true); HEAD=HEAD
+          fi
+          diff=()
+          if [ -n "$BASE" ]; then
+            git diff --unified=0 "$BASE...$HEAD" -- src worker > changes.diff
+            diff=(--diff changes.diff)
+          fi
+          # The converted report's packages are full paths from the repository root.
+          python3 -I .github/scripts/coverage_report.py --run "Tests=coverage/jacoco.xml" --sources / "${diff[@]}" \
+            --json coverage-summary/coverage.json --markdown coverage-summary/coverage.md \
+            --annotations coverage-summary/annotations.json --badge coverage-summary/badge.json
+          cat coverage-summary/coverage.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
         with:
-          name: coverage
+          name: unit-linux
+          path: test-results/
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: coverage-summary
+          path: coverage-summary/
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: coverage-report
           path: coverage/
           if-no-files-found: ignore
-
-  # Only a pushed release tag (v1.2.3) on a commit of main is deployed, and only once the tests passed (or the same files passed before).
-  deploy:
-    needs: [check, test]
-    # always(): a skipped `test` would otherwise skip this job too.
-    if: >-
-      always() && startsWith(github.ref, 'refs/tags/v') &&
-      (needs.test.result == 'success' || needs.check.outputs.hit == 'true')
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    # One deploy at a time; a newer push waits instead of racing an older one.
-    concurrency:
-      group: deploy-production
-      cancel-in-progress: false
-    steps:
-      # A tag doesn't belong to a branch: release only commits that main already contains
-      # (main is ahead of or at the tagged commit). Push main before the tag, or both with --atomic.
-      - name: Tagged commit must be on main
-        uses: actions/github-script@v7
+      # What pr-report.yml needs to publish the Tests check for this run: the event that started it. Only a run that
+      # tested has it, so a run that skipped reports nothing.
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
         with:
-          script: |
-            // The job's condition can only test the prefix "v", which also matches a tag like "vnext".
-            if (!/^refs\/tags\/v\d+\.\d+\.\d+/.test(context.ref)) {
-              core.setFailed(`${context.ref} is not a release tag (v1.2.3); not deploying.`)
-              return
-            }
-            const { owner, repo } = context.repo
-            const { data } = await github.rest.repos.compareCommitsWithBasehead({ owner, repo, basehead: `${context.sha}...main` })
-            if (data.status !== 'ahead' && data.status !== 'identical') {
-              core.setFailed(`${context.ref} points at ${context.sha}, which is not on main (${data.status}); not deploying.`)
-            }
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .node-version
-          cache: npm
-      - run: npm ci
-      # PRIMEUI_LICENSE is picked up through vite's envPrefix and embedded in the bundle.
-      - run: npm run build
-        env:
-          PRIMEUI_LICENSE: ${{ secrets.PRIMEUI_LICENSE }}
-      - uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          wranglerVersion: '4'
-          command: deploy
+          name: Event File
+          path: ${{ github.event_path }}
+          retention-days: 7
 
   # Every branch but main gets a preview version on workers.dev once the tests passed (or the same files passed before).
   # `versions upload` never touches production, which keeps serving the last release.
@@ -149,7 +178,7 @@ jobs:
     needs: [check, test]
     # always(): a skipped `test` would otherwise skip this job too.
     if: >-
-      always() && github.event_name == 'push' && startsWith(github.ref, 'refs/heads/') && github.ref != 'refs/heads/main' &&
+      always() && github.event_name == 'push' && github.ref != 'refs/heads/main' &&
       (needs.test.result == 'success' || needs.check.outputs.hit == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -158,8 +187,10 @@ jobs:
       group: preview-${{ github.ref }}
       cancel-in-progress: true
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
           cache: npm
@@ -177,7 +208,7 @@ jobs:
           a=$(printf '%s' "$BRANCH" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+//' | cut -c1-40 | sed -E 's/-+$//')
           case "$a" in [a-z]*) ;; *) a="b-$a" ;; esac
           echo "alias=$a" >> "$GITHUB_OUTPUT"
-      - uses: cloudflare/wrangler-action@v3
+      - uses: cloudflare/wrangler-action@v4
         id: upload
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}

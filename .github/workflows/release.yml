@@ -1,0 +1,80 @@
+name: Release
+
+# Push a tag like v1.2.0 on a commit of main to:
+#   1. type check and test it (every test, the live ones included), so a failing build deploys nothing,
+#   2. deploy it to https://assetviewer.prometheusreengineer.ing (wrangler deploy, with wrangler.jsonc),
+#   3. create a GitHub release with .github/release-notes/<tag>.md as its notes (GitHub's generated notes when
+#      there's no such file).
+# Push main before the tag, or both at once: git push --atomic origin main v1.2.0. Run again, it deploys again and
+# leaves an existing release as it is.
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+# One release at a time; a newer tag waits instead of racing an older one.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write # the GitHub release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      # A tag doesn't belong to a branch: release only commits that main already contains (main is ahead of or at
+      # the tagged commit).
+      - name: Tagged commit must be on main
+        uses: actions/github-script@v9
+        with:
+          script: |
+            // The trigger's pattern is a glob: it also matches a tag like v1.2.x.
+            if (!/^refs\/tags\/v\d+\.\d+\.\d+/.test(context.ref)) {
+              core.setFailed(`${context.ref} is not a release tag (v1.2.3); not releasing.`)
+              return
+            }
+            const { owner, repo } = context.repo
+            const { data } = await github.rest.repos.compareCommitsWithBasehead({ owner, repo, basehead: `${context.sha}...main` })
+            if (data.status !== 'ahead' && data.status !== 'identical') {
+              core.setFailed(`${context.ref} points at ${context.sha}, which is not on main (${data.status}); not releasing.`)
+            }
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - name: Install Chromium for the browser tests
+        run: npx playwright install --with-deps chromium
+      - name: Type check
+        run: npx vue-tsc -b
+      # A CDN outage that fails the live tests blocks the release until it passes: re-run the job.
+      - name: Tests
+        run: npm test
+      # PRIMEUI_LICENSE is picked up through vite's envPrefix and embedded in the bundle.
+      - run: npm run build
+        env:
+          PRIMEUI_LICENSE: ${{ secrets.PRIMEUI_LICENSE }}
+      - name: Deploy
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: '4'
+          command: deploy
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            echo "The release $GITHUB_REF_NAME exists already: left as it is"
+            exit 0
+          fi
+          notes=".github/release-notes/$GITHUB_REF_NAME.md"
+          if [ -f "$notes" ]; then set -- --notes-file "$notes"; else set -- --generate-notes; fi
+          gh release create "$GITHUB_REF_NAME" --title "${GITHUB_REF_NAME#v}" --verify-tag "$@"
