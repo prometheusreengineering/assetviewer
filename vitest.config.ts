@@ -8,7 +8,7 @@ export default mergeConfig(
   viteConfig,
   defineConfig({
     test: {
-      coverage: { provider: 'v8', include: ['src/**'], reporter: ['text-summary', 'html'] },
+      coverage: { provider: 'v8', include: ['src/**', 'worker/**'], reporter: ['text-summary', 'html', 'lcov'] },
       projects: [
         { extends: true, test: { name: 'unit', environment: 'node', include: ['tests/unit/**/*.test.ts'], testTimeout: 120_000, hookTimeout: 120_000 } },
         { extends: true, test: { name: 'dom', environment: 'happy-dom', include: ['tests/dom/**/*.test.ts'], setupFiles: ['tests/setup/dom.ts'] } },

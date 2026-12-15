@@ -33,3 +33,6 @@ coverage
 
 # wrangler pages dev
 .wrangler
+
+# Vitest JUnit output (CI)
+test-results
