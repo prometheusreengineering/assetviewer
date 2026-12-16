@@ -77,4 +77,4 @@ jobs:
           fi
           notes=".github/release-notes/$GITHUB_REF_NAME.md"
           if [ -f "$notes" ]; then set -- --notes-file "$notes"; else set -- --generate-notes; fi
-          gh release create "$GITHUB_REF_NAME" --title "${GITHUB_REF_NAME#v}" --verify-tag "$@"
+          gh release create "$GITHUB_REF_NAME" --title "assetviewer ${GITHUB_REF_NAME#v}" --verify-tag "$@"
