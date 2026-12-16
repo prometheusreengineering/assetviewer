@@ -68,7 +68,7 @@ Vite dev server.
 Every branch but `main` gets a preview at `<branch>-assetviewer.<subdomain>.workers.dev` once its tests pass (the link
 is in the run summary). Previews never touch production, and pushes to `main` don't deploy.
 
-To release, write the notes in `.github/release-notes/v<version>.md`, commit them to `main`, then push a tag like
+To release, write the notes in `.github/release-notes/v<version>.md` (in [the pattern every release follows](https://github.com/prometheusreengineering/.github/blob/main/RELEASE_NOTES.md)), commit them to `main`, then push a tag like
 `v1.2.0`:
 
 ```sh
