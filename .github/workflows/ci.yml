@@ -6,7 +6,7 @@ name: CI
 #
 # Results reach the commit through pr-report.yml, which posts the Tests and Coverage check runs from this run's
 # artifacts (no comments), keeps an issue open while the daily run fails, and updates the badges from main's runs:
-# this workflow itself only reads.
+# this workflow itself only reads, but for the preview link it comments once on a branch's pull request.
 
 on:
   push:
@@ -186,6 +186,10 @@ jobs:
     concurrency:
       group: preview-${{ github.ref }}
       cancel-in-progress: true
+    # Comments the preview on the branch's pull request; the rest of the workflow only reads.
+    permissions:
+      contents: read
+      pull-requests: write
     steps:
       - uses: actions/checkout@v7
         with:
@@ -224,3 +228,18 @@ jobs:
             echo "### Preview of \`$BRANCH\`"
             printf '%s\n' "$OUT" | grep -oE 'https://[^ ]+\.workers\.dev[^ ]*' | sort -u | sed 's/^/- /'
           } >> "$GITHUB_STEP_SUMMARY"
+      # The alias URL stays the same for the branch, so its open pull request gets it once, in a comment that never needs
+      # updating (a hidden marker finds it). A pull request opened after the upload gets it on the next push.
+      - name: Comment the preview on the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OUT: ${{ steps.upload.outputs.command-output }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          url=$(printf '%s\n' "$OUT" | grep -oE 'Alias URL: https://[^ ]+' | head -n1 | sed 's/^Alias URL: //')
+          pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
+          if [ -z "$url" ] || [ -z "$pr" ]; then exit 0; fi
+          marker='<!-- preview -->'
+          if gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$pr/comments" --jq '.[].body' | grep -qF "$marker"; then exit 0; fi
+          gh pr comment "$pr" --repo "$GITHUB_REPOSITORY" --body "$marker
+          Preview: $url (every push that passes the tests updates it)"
