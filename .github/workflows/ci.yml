@@ -12,8 +12,7 @@ on:
   push:
     # Not tags: release.yml covers them.
     branches: ["**"]
-    # The same list as the Prometheus patches, the loader, minecraft-lib, jsonproxy and verity, plus the release's
-    # own files.
+    # The standard list (prometheusreengineering/.github's GUIDELINES.md), plus the release's own files.
     paths-ignore: &unaffected
       # Nothing the build or tests read: docs, git and GitHub settings, and local development setup (IntelliJ, Nix,
       # direnv). Not .gitattributes, which changes the checkout's line endings.
@@ -111,6 +110,7 @@ jobs:
           persist-credentials: false
           # main too, for the lines a branch changed since it left main (the Coverage check).
           fetch-depth: 0
+      - uses: prometheusreengineering/.github/ci@v1
       - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
@@ -130,7 +130,7 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           mkdir -p coverage-summary
-          python3 -I .github/scripts/lcov_jacoco.py coverage/lcov.info coverage/jacoco.xml
+          python3 -I "$PROMETHEUS_CI/lcov_jacoco.py" coverage/lcov.info coverage/jacoco.xml
           # A fork's pull request: its base. A branch of this repo: where it left main.
           if [ -z "$BASE" ] && [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" != refs/heads/main ]; then
             BASE=$(git merge-base origin/main HEAD || true); HEAD=HEAD
@@ -141,7 +141,7 @@ jobs:
             diff=(--diff changes.diff)
           fi
           # The converted report's packages are full paths from the repository root.
-          python3 -I .github/scripts/coverage_report.py --run "Tests=coverage/jacoco.xml" --sources / "${diff[@]}" \
+          python3 -I "$PROMETHEUS_CI/coverage_report.py" --run "Tests=coverage/jacoco.xml" --sources / "${diff[@]}" \
             --json coverage-summary/coverage.json --markdown coverage-summary/coverage.md \
             --annotations coverage-summary/annotations.json --badge coverage-summary/badge.json
           cat coverage-summary/coverage.md >> "$GITHUB_STEP_SUMMARY"
