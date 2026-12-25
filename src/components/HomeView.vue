@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, shallowReactive } from 'vue'
 import { saveData, whenIdle } from '../lazy'
+import { describePage } from '../pageMeta'
 import { provideMinis } from '../minis'
 import { outfitSlots } from '../outfit'
 import { loadProvider } from '../providers'
@@ -41,8 +42,7 @@ function lookOf(p: CosmeticProvider): Look | undefined {
 let closed = false
 onBeforeUnmount(() => (closed = true))
 onMounted(() => {
-  document.title = TITLE
-  describes()?.setAttribute('content', DESCRIPTION)
+  describePage('/')
   if (saveData() || window.matchMedia?.('(max-width: 768px)').matches) return
   whenIdle(async () => {
     for (const { id } of list.filter((p) => !p.local)) {
@@ -59,13 +59,6 @@ onMounted(() => {
     }
   })
 })
-</script>
-
-<script lang="ts">
-// As index.html has them: a provider's pages change both.
-const describes = () => document.querySelector('meta[name="description"]')
-const TITLE = document.title
-const DESCRIPTION = describes()?.getAttribute('content') ?? ''
 </script>
 
 <template>

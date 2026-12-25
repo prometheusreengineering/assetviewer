@@ -1,16 +1,23 @@
-import { createRouter, createWebHashHistory } from 'vue-router'
+import { createRouter, createWebHistory, type Router, type RouteRecordRaw } from 'vue-router'
 import HomeView from './components/HomeView.vue'
+import { PROVIDER_IDS } from './providers/meta'
 import ProviderView from './views/ProviderView.vue'
 
-// Hash history: the server only ever has to serve the one page.
-export const router = createRouter({
-  history: createWebHashHistory(),
-  routes: [
-    { path: '/', component: HomeView },
-    // Each provider used to have a home page of its own.
-    { path: '/:provider(all|lunar|dawn|essential|polyplus|laby|badlion)/home', redirect: '/' },
-    { path: '/:provider(all|lunar|dawn|essential|polyplus|laby|badlion)/:category?', component: ProviderView, props: true },
-    // Anything else would render nothing.
-    { path: '/:pathMatch(.*)*', redirect: '/' },
-  ],
-})
+// worker/index.ts serves the page for these addresses (PAGE there): keep the two in step.
+const provider = `/:provider(${PROVIDER_IDS.join('|')})`
+export const routes: RouteRecordRaw[] = [
+  { path: '/', component: HomeView },
+  // Each provider used to have a home page of its own.
+  { path: `${provider}/home`, redirect: '/' },
+  { path: `${provider}/:category?`, component: ProviderView, props: true },
+  // Anything else would render nothing.
+  { path: '/:pathMatch(.*)*', redirect: '/' },
+]
+
+/** Addresses used to come after a # (/#/lunar/hat?q=x): links shared back then lead to the same page. */
+export function followOldLinks(router: Router) {
+  router.beforeEach((to) => (to.hash.startsWith('#/') ? { ...router.resolve('/' + to.hash.replace(/^#\/+/, '')), replace: true } : undefined))
+  return router
+}
+
+export const router = followOldLinks(createRouter({ history: createWebHistory(), routes }))

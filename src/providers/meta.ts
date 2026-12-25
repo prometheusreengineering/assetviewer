@@ -62,6 +62,9 @@ const list: ProviderMeta[] = [
 
 export const PROVIDERS = Object.fromEntries(list.map((p) => [p.id, p])) as Record<string, ProviderMeta>
 
+/** The first part of every address but the home page's. */
+export const PROVIDER_IDS = list.map((p) => p.id)
+
 /** The fields a provider shares with its description. */
 export const describe = (id: string) => {
   const { name, about } = PROVIDERS[id]!

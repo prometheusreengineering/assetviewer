@@ -174,7 +174,7 @@ describe('site worker: missing files', () => {
 })
 
 describe('site worker', () => {
-  it('proxies /dawn/* and serves everything else from the static assets', async () => {
+  it("proxies Dawn's files and serves everything else from the static assets", async () => {
     const { default: worker } = await import('../../worker/index')
     const cache = memCache()
     vi.stubGlobal('caches', { default: cache })
@@ -186,10 +186,37 @@ describe('site worker', () => {
     expect(await dawn.text()).toBe('[]')
     expect(waits).toHaveLength(1)
     expect(assets.fetch).not.toHaveBeenCalled()
-    const page = await worker.fetch(req('/#/dawn/hats'), { ASSETS: assets }, ctx)
+    // a page of the same provider is the app
+    const page = await worker.fetch(req('/dawn/hats'), { ASSETS: assets }, ctx)
     expect(await page.text()).toBe('<html>')
     expect((await worker.fetch(req('/assets/index.js'), { ASSETS: assets }, ctx)).status).toBe(200)
     expect(assets.fetch).toHaveBeenCalledTimes(2)
     vi.unstubAllGlobals()
+  })
+
+  it('answers the address of a page with index.html, and an unknown one with the app as a 404', async () => {
+    const { default: worker } = await import('../../worker/index')
+    const asked: string[] = []
+    const assets = {
+      fetch: vi.fn(async (r: Request) => {
+        const { pathname } = new URL(r.url)
+        asked.push(pathname)
+        return pathname === '/' ? new Response('<html>', { headers: { 'Content-Type': 'text/html' } }) : new Response(null, { status: 404 })
+      }),
+    }
+    const get = (path: string, accept = 'text/html,*/*') => worker.fetch(req(path, { headers: { Accept: accept } }), { ASSETS: assets }, { waitUntil: () => {} })
+    for (const p of ['/lunar', '/lunar/', '/lunar/hat?q=x', '/all/hats', '/dawn/hats', '/polyplus/capes', '/badlion/everything']) {
+      const res = await get(p)
+      expect([p, res.status, await res.text()]).toEqual([p, 200, '<html>'])
+    }
+    expect(new Set(asked)).toEqual(new Set(['/']))
+    for (const p of ['/nonsense', '/lunar/hat/more', '/lunarx']) {
+      const res = await get(p)
+      expect([p, res.status, await res.text(), res.headers.get('Cache-Control')]).toEqual([p, 404, '<html>', 'no-store'])
+    }
+    for (const [p, accept] of [['/assets/gone.js', 'text/html'], ['/gone.png', 'image/*']] as const) {
+      const res = await get(p, accept)
+      expect([p, res.status, await res.text()]).toEqual([p, 404, ''])
+    }
   })
 })
