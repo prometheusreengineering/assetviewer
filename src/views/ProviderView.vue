@@ -4,7 +4,7 @@ import Popover from 'primevue/popover'
 import Message from 'primevue/message'
 import ProgressSpinner from 'primevue/progressspinner'
 import Slider from 'primevue/slider'
-import { computed, defineAsyncComponent, onBeforeUnmount, ref, watch, watchEffect } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, ref, shallowRef, watch, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Grid, loadGrid } from '../components/grid'
 import GridPlaceholder from '../components/GridPlaceholder.vue'
@@ -27,8 +27,9 @@ import { needProvider, providers } from '../providers'
 import { ALL, PROVIDERS } from '../providers/meta'
 import { COLLECTION_PREFIX, FAV, mixesCategories, useCollections } from '../collections'
 import { askConfirm, askText, notify } from '../dialogs'
+import { sectionsOf, type Section } from '../sections'
 import { clearSelection, MAX_COMPARE, selection, setSelection, toggleSelected } from '../selection'
-import type { CategoryDef, CosmeticItem, FieldDef } from '../providers/types'
+import type { CosmeticItem, FieldDef } from '../providers/types'
 
 const LocalSetup = defineAsyncComponent(lazy(() => import('../components/LocalSetup.vue')))
 const OutfitBuilder = defineAsyncComponent(lazy(() => import('../components/OutfitBuilder.vue')))
@@ -42,7 +43,8 @@ const local = computed(() => !!PROVIDERS[props.provider]?.local)
 
 const ready = ref(false)
 const error = ref('')
-const categories = ref<CategoryDef[]>([])
+const sections = shallowRef<Section[]>([])
+const hasOutfitPage = ref(false)
 // Bumped when a provider's data source changes (Essential: the viewer connected their folder).
 const reloadKey = ref(0)
 const needsSetup = ref(false)
@@ -57,7 +59,8 @@ async function load(stale: () => boolean) {
     await p.load()
     if (stale()) return
     needsSetup.value = !!provider.value.setup?.needed()
-    categories.value = provider.value.categories()
+    sections.value = sectionsOf(provider.value)
+    hasOutfitPage.value = provider.value.categories().some((c) => c.id === 'outfit')
     // The files behind it may be other ones now.
     useOutfit(provider.value).reload()
     ready.value = true
@@ -88,12 +91,18 @@ watch(
       void import('../components/OutfitBuilder.vue').catch(() => {})
     }),
 )
+const entryOf = (id?: string) => sections.value.flatMap((s) => s.list).find((c) => c.id === id)
+/** The items of a page; an address that isn't in the sidebar can still be a category of the provider's. */
+function itemsOn(id: string) {
+  const e = entryOf(id)
+  return e ? provider.value.items(e.category).filter((it) => it.render === e.render) : provider.value.items(id)
+}
 const collections = computed(() => useCollections(props.provider))
 const collection = computed(() => (props.category?.startsWith(COLLECTION_PREFIX) ? collections.value.get(props.category.slice(COLLECTION_PREFIX.length)) : undefined))
 // Tab title: the page you're on, then the app.
 watchEffect(() => {
   const c = props.category
-  const label = !c ? '' : c === 'outfit' ? 'Outfit' : collection.value?.name ?? categories.value.find((x) => x.id === c)?.label ?? ''
+  const label = !c ? '' : c === 'outfit' ? 'Outfit' : collection.value?.name ?? entryOf(c)?.title ?? ''
   const name = provider.value.name
   describePage(`/${props.provider}/${c ?? 'everything'}`, {
     title: label ? `${label} · ${name} · Asset Viewer` : `${name} · Asset Viewer`,
@@ -193,12 +202,12 @@ function setSorts(v: SortKey[]) {
 const allItems = computed<CosmeticItem[]>(() => {
   if (!ready.value || !props.category || isOutfit.value) return []
   if (collection.value) return collection.value.items.map((id) => provider.value.itemById?.(id)).filter((it): it is CosmeticItem => !!it)
-  return provider.value.items(props.category)
+  return itemsOn(props.category)
 })
 // A collection mixes categories: offer the union of their fields (multi options merged).
 const fields = computed<FieldDef[]>(() => {
   if (!ready.value || !props.category || isOutfit.value) return []
-  if (!collection.value) return provider.value.fields(props.category)
+  if (!collection.value) return provider.value.fields(entryOf(props.category)?.category ?? props.category)
   return mergeFields([...new Set(allItems.value.map((it) => it.category))].map((cat) => provider.value.fields(cat)))
 })
 
@@ -343,7 +352,7 @@ watch(cols, (c) => {
 // On a phone the sidebar folds behind a button (it would fill the screen) and closes once a page is picked.
 const menuOpen = ref(false)
 watch(() => [props.provider, props.category], () => (menuOpen.value = false))
-const pageLabel = computed(() => (isOutfit.value ? 'Outfit' : collection.value?.name ?? categories.value.find((c) => c.id === props.category)?.label ?? 'Menu'))
+const pageLabel = computed(() => (isOutfit.value ? 'Outfit' : collection.value?.name ?? entryOf(props.category)?.title ?? 'Menu'))
 // Ids the catalog doesn't know (an item that was removed, a foreign import) are kept but not counted: they never show.
 const knownCount = (ids: string[]) => ids.filter((id) => provider.value.itemById?.(id)).length
 
@@ -359,7 +368,7 @@ function pointAt(e: Event) {
   hoverTimer = setTimeout(() => {
     fetched.add(id)
     const p = provider.value
-    for (const it of p.items(id).slice(0, AHEAD)) {
+    for (const it of itemsOn(id).slice(0, AHEAD)) {
       if (it.render === 'image' || it.thumb === 'image') void p.imageUrl(it).catch(() => {})
       else if (it.render === '3d' && !it.thumb) void p.sourceFiles?.(it).catch(() => {})
     }
@@ -372,34 +381,32 @@ async function disconnect() {
   await provider.value.setup?.disconnect?.()
   reloadKey.value++
 }
-const listGroups = computed(() => {
-  const groups = new Map<string, CategoryDef[]>()
-  for (const c of categories.value) {
-    // The outfit has a row of its own.
-    if (c.group === 'Tools') continue
-    const g = c.group ?? ''
-    if (!groups.has(g)) groups.set(g, [])
-    groups.get(g)!.push(c)
-  }
-  // "All" and the cosmetics need no heading.
-  return [...groups].map(([label, list]) => ({ label: label.startsWith('Cosmetics') ? '' : label.replace(/ \(.*/, ''), folds: label.startsWith('Resources'), list }))
-})
 // Of all providers together, the ones that are missing.
 const failed = computed(() => (ready.value ? (provider.value.sources?.() ?? []).filter((s) => s.state === 'failed') : []))
-const hasOutfit = computed(() => ready.value && categories.value.some((c) => c.id === 'outfit'))
-// Resources are many and seldom wanted: folded until opened, or when one of them is the page.
-const RES_KEY = 'assetviewer.resources'
-const resOpen = ref(false)
+const hasOutfit = computed(() => ready.value && hasOutfitPage.value)
+// Every section folds. Pictures and files are seldom wanted, so theirs start folded.
+const FOLD_KEY = 'assetviewer.sidebar'
+const COLLECTIONS = 'collections'
+const unfolded = ref<Record<string, boolean>>({ [COLLECTIONS]: true, '3d': true })
 try {
-  resOpen.value = localStorage.getItem(RES_KEY) === '1'
+  const v = JSON.parse(localStorage.getItem(FOLD_KEY) ?? '{}')
+  for (const id of [COLLECTIONS, '3d', '2d', 'files']) if (typeof v?.[id] === 'boolean') unfolded.value[id] = v[id]
 } catch {}
-function toggleRes(open: boolean) {
-  resOpen.value = open
+// Coming to a page unfolds the section it is in; folding it again then is up to the viewer.
+const arrived = ref<string>()
+watch(
+  [ready, () => props.category],
+  () => (arrived.value = collection.value ? COLLECTIONS : sections.value.find((s) => s.list.some((c) => c.id === props.category))?.id),
+  { immediate: true },
+)
+const isOpen = (id: string) => arrived.value === id || !!unfolded.value[id]
+function toggleSection(id: string) {
+  unfolded.value = { ...unfolded.value, [id]: !isOpen(id) }
+  if (arrived.value === id) arrived.value = undefined
   try {
-    localStorage.setItem(RES_KEY, open ? '1' : '0')
+    localStorage.setItem(FOLD_KEY, JSON.stringify(unfolded.value))
   } catch {}
 }
-const resShown = (list: CategoryDef[]) => resOpen.value || list.some((c) => c.id === props.category)
 const to = (id: string) => `/${props.provider}/${id}`
 
 // The dressed player, once the page itself is done and where it is on screen.
@@ -461,22 +468,23 @@ async function wearAll() {
               <p v-for="s in failed" :key="s.id" class="wait-files">{{ s.name }} couldn't be loaded.</p>
               <p v-if="needsSetup" class="wait-files">Categories and collections show up here once your files are connected.</p>
               <template v-else>
-                <template v-for="g in listGroups" :key="g.label + g.list[0]!.id">
-                  <button v-if="g.folds" type="button" class="heading" :aria-expanded="resShown(g.list)" @click="toggleRes(!resShown(g.list))">{{ g.label }}<i :class="resShown(g.list) ? 'pi pi-chevron-down' : 'pi pi-chevron-right'" /></button>
-                  <h2 v-else-if="g.label" class="heading">{{ g.label }}</h2>
-                  <template v-if="!g.folds || resShown(g.list)">
-                    <RouterLink v-for="c in g.list" :key="c.id" :to="to(c.id)" class="row" :class="{ on: c.id === category }" :data-cat="c.id">
+                <button type="button" class="heading" :aria-expanded="isOpen(COLLECTIONS)" @click="toggleSection(COLLECTIONS)">Collections<i :class="isOpen(COLLECTIONS) ? 'pi pi-chevron-down' : 'pi pi-chevron-right'" /></button>
+                <template v-if="isOpen(COLLECTIONS)">
+                  <RouterLink v-for="c in collections.all()" :key="c.id" :to="to(COLLECTION_PREFIX + c.id)" class="row" :class="{ on: category === COLLECTION_PREFIX + c.id }">
+                    <span class="label">{{ c.name }}</span>
+                    <span class="num">{{ knownCount(c.items).toLocaleString() }}</span>
+                  </RouterLink>
+                  <button type="button" class="row new" @click="newCollection"><span class="label">New collection</span></button>
+                </template>
+                <template v-for="s in sections" :key="s.id">
+                  <button type="button" class="heading" :aria-expanded="isOpen(s.id)" @click="toggleSection(s.id)">{{ s.label }}<i :class="isOpen(s.id) ? 'pi pi-chevron-down' : 'pi pi-chevron-right'" /></button>
+                  <template v-if="isOpen(s.id)">
+                    <RouterLink v-for="c in s.list" :key="c.id" :to="to(c.id)" class="row" :class="{ on: c.id === category }" :data-cat="c.id">
                       <span class="label">{{ c.label }}</span>
                       <span class="num">{{ c.count.toLocaleString() }}</span>
                     </RouterLink>
                   </template>
                 </template>
-                <h2 class="heading">Collections</h2>
-                <RouterLink v-for="c in collections.all()" :key="c.id" :to="to(COLLECTION_PREFIX + c.id)" class="row" :class="{ on: category === COLLECTION_PREFIX + c.id }">
-                  <span class="label">{{ c.name }}</span>
-                  <span class="num">{{ knownCount(c.items).toLocaleString() }}</span>
-                </RouterLink>
-                <button type="button" class="row new" @click="newCollection"><span class="label">New collection</span></button>
                 <button v-if="provider.setup?.disconnect" type="button" class="row new" title="Forget your files (and any copy kept in this browser)" @click="disconnect"><span class="label">Disconnect files</span></button>
               </template>
             </nav>

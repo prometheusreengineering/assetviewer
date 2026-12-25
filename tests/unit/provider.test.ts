@@ -76,9 +76,9 @@ describe('enrich', () => {
     expect(item('5').fields).toMatchObject({ type: '2D', model: false, ext: 'webp' })
     expect(item('res:cosmetics.json').fields).toMatchObject({ type: 'File', model: false, category: 'Data & shaders' })
   })
-  it('non-numeric ids get no id field; unknown categories keep their id as label', () => {
+  it('non-numeric ids get no id field; unknown categories go by their id, capitalized', () => {
     expect(item('unlisted:cosmetics/models/gek/pets/dog/dog.gek.json').fields.id).toBeUndefined()
-    expect(item('unlisted:cosmetics/models/gek/weird/thing/thing.gek.json').fields.category).toBe('weird')
+    expect(item('unlisted:cosmetics/models/gek/weird/thing/thing.gek.json').fields.category).toBe('Weird')
   })
   it('emotes only get a type (their files are shared)', () => {
     const f = item('emote:1').fields
@@ -102,7 +102,7 @@ describe('categories', () => {
     expect(cosmetic).toEqual(['hat', 'mask', 'bandanna', 'dragon_wings', 'cloak', 'pet', 'bodywear', 'emotes', 'weird'])
     const res = c.filter((x) => x.group === 'Resources (2D)').map((x) => x.id)
     expect(res).toEqual(['badges', 'sprays', 'particle_textures', 'particle_data', 'icons', 'misc', 'data'])
-    expect(c.find((x) => x.id === 'weird')).toMatchObject({ label: 'weird', icon: 'pi-box' })
+    expect(c.find((x) => x.id === 'weird')).toMatchObject({ label: 'Weird', icon: 'pi-box' })
     expect(c.find((x) => x.id === 'hat')).toMatchObject({ label: 'Hats', icon: 'pi-crown', count: 3 })
   })
   it('hides the emote resource categories', () => {
@@ -117,7 +117,7 @@ describe('categories', () => {
 
 describe('items / fields', () => {
   it('items by category and everything', () => {
-    expect(lp.items('cloak').map((i) => i.id)).toEqual(['3', '12', 'unlisted:cosmetics/cloaks/unl.webp'])
+    expect(lp.items('cloak').map((i) => i.id)).toEqual(['12', '3', 'unlisted:cosmetics/cloaks/unl.webp'])
     expect(lp.items('nope')).toEqual([])
     expect(lp.items(EVERYTHING).some((i) => i.category === 'emote_icons')).toBe(true)
   })

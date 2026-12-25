@@ -54,19 +54,28 @@ const cards = () => $$('.card .name').map((e) => e.textContent)
 const useLunarId = (name: string | null) => lunarProvider.items('hat').find((it) => it.name === name)!.id
 
 describe('app shell', () => {
-  it('/lunar opens All; the sidebar lists the outfit, All, cosmetics, folded resources, collections', async () => {
+  it('/lunar opens All; the sidebar lists the outfit, the collections, then what is 3D, 2D and files', async () => {
     const { router } = await open('/lunar')
     expect(router.currentRoute.value.path).toBe('/lunar/everything')
     const m = menu()
-    expect(m.slice(0, 3)).toEqual(['Outfit', 'All (47)', 'Hats (3)'])
+    expect(m.slice(0, 4)).toEqual(['Outfit', 'Favorites (0)', 'New collection', 'All (16)'])
+    // most items first
+    const counts = m.slice(4).map((x) => Number(/\((\d+)\)$/.exec(x)![1]))
+    expect(counts).toEqual([...counts].sort((a, b) => b - a))
     expect(m.some((x) => x.startsWith('Badges'))).toBe(false)
-    expect(m).toContain('Favorites (0)')
-    expect(m).toContain('New collection')
-    expect($$('.side .heading').map((e) => e.textContent)).toEqual(['Resources', 'Collections'])
-    press($('button.heading'))
+    const heading = (label: string) => byText(label, 'button.heading')!
+    expect($$('.side .heading').map((e) => e.textContent)).toEqual(['Collections', '3D', '2D', 'Files'])
+    press(heading('2D'))
     await settle()
     expect(menu().some((x) => x.startsWith('Badges'))).toBe(true)
-    expect(localStorage.getItem('assetviewer.resources')).toBe('1')
+    expect(JSON.parse(localStorage.getItem('assetviewer.sidebar')!)).toMatchObject({ '3d': true, '2d': true })
+    // the section of the open page folds too
+    press(heading('3D'))
+    press(heading('Collections'))
+    await settle()
+    expect(menu()).not.toContain('Favorites (0)')
+    expect(menu()).not.toContain('All (16)')
+    expect(heading('3D').getAttribute('aria-expanded')).toBe('false')
     expect(document.title).toBe('All · Lunar Client · Asset Viewer')
   })
 
@@ -80,6 +89,15 @@ describe('app shell', () => {
     press($$('.home .cell')[0])
     await loaded()
     expect(router.currentRoute.value.path).toBe('/lunar/everything')
+  })
+
+  it('a category with models and pictures has a page for each, in its own section', async () => {
+    await open('/lunar/hat-2d')
+    expect(count()).toBe('1 item')
+    expect($('.title .text')!.textContent).toBe('Hats (2D)')
+    // arriving there unfolds the section
+    expect(byText('2D', 'button.heading')!.getAttribute('aria-expanded')).toBe('true')
+    expect(menuItem('Hats').getAttribute('href')).toBe('/lunar/hat')
   })
 
   it('links from when addresses came after a # lead to the same page', async () => {
@@ -119,14 +137,14 @@ describe('links and failures', () => {
   it('a malformed filter link is ignored and the items still show', async () => {
     const bad = btoa(JSON.stringify([['category', 'any', 'Hats']])).replace(/=+$/, '')
     await open(`/lunar/hat?f=${bad}`)
-    expect(cards().length).toBe(3)
+    expect(cards().length).toBe(2)
     expect($('.chips')).toBeNull()
   })
 
   it('a text op on a list field shows and can be edited without breaking the page', async () => {
     const odd = btoa(JSON.stringify([['category', 'contains', 'Hats']])).replace(/=+$/, '')
     await open(`/lunar/hat?f=${odd}`)
-    expect(cards().length).toBe(3)
+    expect(cards().length).toBe(2)
     expect($('.chips .chip')!.textContent).toContain('Hats')
     press($('.chips .chip .lbl'))
     await settle(10)
@@ -172,7 +190,7 @@ describe('category grid', () => {
   it('shows the category items with a count and a page title', async () => {
     await open('/lunar/cloak')
     expect(count()).toBe('3 items')
-    expect(cards()).toEqual(['Blue Cloak', '12', 'Unl'])
+    expect(cards()).toEqual(['12', 'Blue Cloak', 'Unl'])
     expect(document.title).toBe('Cloaks · Lunar Client · Asset Viewer')
     expect(menuItem('Cloaks').classList.contains('on')).toBe(true)
   })
@@ -222,7 +240,7 @@ describe('category grid', () => {
     expect(byText('Export', '.tray button')).toBeTruthy()
     press(byText('Compare', 'button'))
     await settle(20)
-    expect(router.currentRoute.value.query.cmp).toBe('3,unlisted:cosmetics/cloaks/unl.webp')
+    expect(router.currentRoute.value.query.cmp).toBe('12,unlisted:cosmetics/cloaks/unl.webp')
     await vi.waitFor(() => expect($('.compare h1')?.textContent).toBe('Compare 2 items'))
   })
 
@@ -255,7 +273,7 @@ describe('category grid', () => {
 
   it('opening a card puts it in the URL and shows the details', async () => {
     const { router } = await open('/lunar/cloak')
-    press($$('.card')[0]!)
+    press($$('.card')[1]!)
     await settle(30)
     expect(router.currentRoute.value.query.item).toBe('3')
     await vi.waitFor(() => expect($('.details .title')?.textContent).toBe('Blue Cloak'))
@@ -281,7 +299,7 @@ describe('All and collections', () => {
     press(menuItem('All'))
     await settle(20)
     expect(router.currentRoute.value.path).toBe('/lunar/everything')
-    expect(count()).toBe('47 items')
+    expect(count()).toBe('16 items')
     expect(dialog.value).toBeFalsy()
   })
 
@@ -306,14 +324,14 @@ describe('All and collections', () => {
     const { router } = await open('/lunar/cloak')
     const subs = () => $$('.card .sub').map((e) => e.textContent)
     expect(subs()).toEqual(['', '', ''])
-    await useOutfit(lunarProvider).wear(lunarProvider.items('cloak')[0]!)
+    await useOutfit(lunarProvider).wear(lunarProvider.itemById!('3')!)
     await settle()
-    expect(subs()).toEqual(['Worn', '', ''])
+    expect(subs()).toEqual(['', 'Worn', ''])
     await router.push('/lunar/everything')
     await settle(20)
     const sub = (name: string) => $$('.card').find((e) => e.getAttribute('aria-label') === name)!.querySelector('.sub')!
     expect([...sub('Blue Cloak').children].map((e) => e.textContent)).toEqual(['Cloaks', 'Worn'])
-    expect($$('.side nav .pi')).toHaveLength(1) // only the fold of Resources
+    expect($$('.side nav .pi')).toHaveLength(4) // only the folds
     useOutfit(lunarProvider).clear()
   })
 

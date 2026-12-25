@@ -85,6 +85,12 @@ describe('All providers', () => {
     await expect(all.load()).rejects.toThrow('offline')
   })
 
+  it('lists the items by name, not one provider after the other', () => {
+    const names = all.items('everything').map((i) => i.name)
+    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, 'en', { numeric: true })))
+    expect(new Set(all.items('hats').map((i) => i.fields.provider)).size).toBe(2)
+  })
+
   it('merges fields and can filter by provider', () => {
     expect(all.fields('hats')).toEqual([
       { key: 'name', label: 'Name', type: 'text' },
