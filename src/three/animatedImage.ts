@@ -1,12 +1,13 @@
 import { keepMask } from './alphaMask'
 import type { DecodeAnswer, DecodeJob } from './decode.worker'
 import { decodeFrames as decodeHere, type DecodedImage } from './frameDecoder'
+import { parseObj as parseHere, type ObjPart } from './objParser'
 
 export { atlasLayout, mimeOf, type AtlasPlan, type DecodedImage } from './frameDecoder'
 
 interface Helper {
   worker: Worker
-  jobs: Map<number, { job: DecodeJob; resolve: (d: DecodedImage) => void; reject: (e: Error) => void }>
+  jobs: Map<number, { job: DecodeJob; resolve: (d: DecodeAnswer) => void; reject: (e: Error) => void }>
 }
 
 const SIZE = Math.max(1, Math.min(3, (globalThis.navigator?.hardwareConcurrency ?? 2) - 1))
@@ -15,7 +16,8 @@ let count = 0
 /** Without workers (or when they can't start) the page decodes by itself. */
 let off = typeof Worker === 'undefined'
 
-const inPage = ({ buf, frames }: DecodeJob) => decodeHere(buf, frames?.mime ?? '', frames?.maxSide, !frames)
+const inPage = async ({ n, buf, obj, frames }: DecodeJob): Promise<DecodeAnswer> =>
+  obj ? { n, parts: parseHere(new TextDecoder().decode(buf)) } : { n, image: await decodeHere(buf, frames?.mime ?? '', frames?.maxSide, !frames) }
 
 function start(): Helper {
   const worker = new Worker(new URL('./decode.worker.ts', import.meta.url), { type: 'module' })
@@ -24,9 +26,9 @@ function start(): Helper {
     const waiting = helper.jobs.get(data.n)
     helper.jobs.delete(data.n)
     if (!waiting) return
-    if (!data.image) return waiting.reject(new Error(data.error))
-    keepMask(data.image.bitmap, data.mask ?? null)
-    waiting.resolve(data.image)
+    if (data.error !== undefined) return waiting.reject(new Error(data.error))
+    if (data.image) keepMask(data.image.bitmap, data.mask ?? null)
+    waiting.resolve(data)
   }
   worker.onerror = () => {
     off = true
@@ -37,8 +39,8 @@ function start(): Helper {
   return helper
 }
 
-function run(buf: ArrayBuffer, frames?: DecodeJob['frames']): Promise<DecodedImage> {
-  const job: DecodeJob = { n: count++, buf, frames }
+function run(what: Omit<DecodeJob, 'n'>): Promise<DecodeAnswer> {
+  const job: DecodeJob = { n: count++, ...what }
   let helper: Helper | undefined
   if (!off) {
     try {
@@ -62,7 +64,10 @@ function run(buf: ArrayBuffer, frames?: DecodeJob['frames']): Promise<DecodedIma
  * Decodes an animated WebP/AVIF/GIF into a grid atlas with per-frame timing (WebCodecs ImageDecoder).
  * Without ImageDecoder, or for a still image, it is the first frame.
  */
-export const decodeFrames = (buf: ArrayBuffer, mime: string, maxSide?: number) => run(buf, { mime, maxSide })
+export const decodeFrames = async (buf: ArrayBuffer, mime: string, maxSide?: number): Promise<DecodedImage> => (await run({ buf, frames: { mime, maxSide } })).image!
 
 /** Decodes an image as it is (frames stacked in the picture stay stacked). */
-export const decodeImage = async (buf: ArrayBuffer): Promise<ImageBitmap> => (await run(buf)).bitmap
+export const decodeImage = async (buf: ArrayBuffer): Promise<ImageBitmap> => (await run({ buf })).image!.bitmap
+
+/** Parses an OBJ model where the images are decoded. */
+export const parseObj = async (buf: ArrayBuffer): Promise<ObjPart[]> => (await run({ buf, obj: true })).parts!
