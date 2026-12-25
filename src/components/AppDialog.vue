@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import Button from 'primevue/button'
 import Checkbox from 'primevue/checkbox'
 import Dialog from 'primevue/dialog'
 import InputText from 'primevue/inputtext'
@@ -48,20 +47,16 @@ function close(ok: boolean) {
       <label v-if="dialog.remember" class="remember"><Checkbox v-model="dontAsk" binary /> Don't ask again</label>
     </form>
     <template #footer>
-      <Button v-if="dialog?.cancelLabel !== false" :label="dialog?.cancelLabel || 'Cancel'" size="small" severity="secondary" @click="close(false)" />
-      <Button
-        :label="dialog?.confirmLabel || 'OK'"
-        :icon="dialog?.confirmIcon"
-        size="small"
-        :severity="dialog?.danger ? 'danger' : undefined"
-        :disabled="dialog?.input !== undefined && !text.trim()"
-        @click="close(true)"
-      />
+      <button v-if="dialog?.cancelLabel !== false" type="button" class="btn lift" @click="close(false)">{{ dialog?.cancelLabel || 'Cancel' }}</button>
+      <button type="button" class="btn" :class="dialog?.danger ? 'danger' : 'main'" :disabled="dialog?.input !== undefined && !text.trim()" @click="close(true)">
+        <i v-if="dialog?.confirmIcon" :class="dialog.confirmIcon" />{{ dialog?.confirmLabel || 'OK' }}
+      </button>
     </template>
   </Dialog>
 </template>
 
 <style scoped>
+.btn { min-width: 6rem; }
 .title { font-weight: 600; font-size: 1.1rem; gap: 0.6rem; }
 .title .pi { color: var(--p-primary-color); }
 .title .pi.warn { color: var(--p-amber-400); }

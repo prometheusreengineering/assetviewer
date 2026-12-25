@@ -34,6 +34,9 @@ code, pre { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; }
 .btn.lift:hover:not(:disabled) { background: var(--av-border); }
 .btn.main { background: var(--p-primary-color); color: var(--p-primary-contrast-color); }
 .btn.main:hover:not(:disabled) { background: var(--p-primary-hover-color); }
+/* The one action, where it can't be undone. */
+.btn.danger { background: var(--p-red-600); color: #fff; }
+.btn.danger:hover:not(:disabled) { background: var(--p-red-700); }
 .btn.quiet { background: none; color: var(--av-soft); }
 .btn.quiet:hover:not(:disabled) { background: var(--av-card); }
 .btn.on { background: var(--p-primary-color); color: var(--p-primary-contrast-color); }
