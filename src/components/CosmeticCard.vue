@@ -131,9 +131,9 @@ onBeforeUnmount(() => {
 
 <style scoped>
 /* Cells of one sheet, parted by hairlines. */
-.card { position: relative; border-right: 1px solid var(--av-border); border-bottom: 1px solid var(--av-border); cursor: pointer; overflow: hidden; contain: strict; }
-.card:hover { background: var(--av-card); }
-.card.opened, .card.selected { background: var(--av-card); }
+.card { position: relative; border-right: 1px solid var(--av-border); border-bottom: 1px solid var(--av-border); cursor: pointer; overflow: hidden; contain: strict; container-type: size; }
+/* The models are drawn under the cards, so this must let them through. */
+.card:hover, .card.opened, .card.selected { background: color-mix(in srgb, var(--av-mute) 12%, transparent); }
 /* Drawn over the cell, so it takes no space. */
 .card::after { content: ''; position: absolute; inset: 0; border: 2px solid transparent; pointer-events: none; z-index: 4; }
 .card.opened::after { border-color: var(--p-primary-color); }
@@ -144,10 +144,19 @@ onBeforeUnmount(() => {
 .card.gray .view, .card.gray .name, .card.gray .sub { filter: grayscale(1) opacity(0.5); }
 .card:focus-visible { outline: 0; }
 .card:focus-visible::after { border: 2px solid var(--p-primary-color); }
-/* SharedRenderer cuts these two corners out of the 3D canvas (which lies above the cards) so they stay visible. */
 .pick { position: absolute; top: 0.6rem; left: 0.6rem; z-index: 3; opacity: 0.45; transition: opacity 0.15s; }
 .coll { position: absolute; top: 0.25rem; right: 0.25rem; z-index: 3; opacity: 0.45; transition: opacity 0.15s; }
 .card:hover .coll, .coll.show, .card:hover .pick, .pick.show { opacity: 1; }
+/* Readable over a bright model. */
+.coll :deep(.mark) { background: color-mix(in srgb, var(--av-bg) 55%, transparent); }
+.coll :deep(.mark:hover) { background: var(--av-hover); }
+/* On small cards the two would lie over most of the model, so they wait to be pointed at. */
+@container (max-width: 130px) {
+  .pick { top: 0.35rem; left: 0.35rem; }
+  .coll { top: 0.15rem; right: 0.15rem; }
+  .coll :deep(.mark) { min-width: 1.6rem; height: 1.6rem; padding: 0 0.3rem; }
+  @media (hover: hover) { .card:not(:hover, :focus-within) :is(.pick, .coll):not(.show) { opacity: 0; } }
+}
 /* Keyboard users tab onto these, and touch screens have no hover to reveal them. */
 .card:focus-within .pick, .card:focus-within .coll { opacity: 1; }
 @media (hover: none) { .pick, .coll { opacity: 1; } }

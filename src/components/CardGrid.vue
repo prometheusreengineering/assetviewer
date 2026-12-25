@@ -29,7 +29,7 @@ defineEmits<{ open: [item: CosmeticItem]; select: [id: string] }>()
 
 const container = ref<HTMLElement>()
 const layer = ref<HTMLElement>()
-const renderer = new SharedRenderer({ corners: !props.plain })
+const renderer = new SharedRenderer()
 const models = new ModelCache()
 
 // ---- layout: worked out here rather than measured, so only the rows in view are mounted ----
@@ -91,7 +91,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div ref="container" class="grid-wrap">
-    <!-- SharedRenderer's canvas goes in here. -->
+    <!-- SharedRenderer's canvas goes in here, under the cards: their buttons lie over the models. -->
     <div v-show="!list" ref="layer" class="layer" :style="{ height: fullHeight }" />
     <slot v-if="list" :scroller="container" />
     <div v-else class="grid" :style="gridStyle">
@@ -119,6 +119,6 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .grid-wrap { position: relative; min-height: 0; overflow: auto; }
-.layer { position: absolute; top: 0; left: 0; width: 100%; z-index: 2; overflow: hidden; pointer-events: none; }
+.layer { position: absolute; top: 0; left: 0; width: 100%; z-index: 0; overflow: hidden; pointer-events: none; }
 .grid { display: grid; align-content: start; }
 </style>
