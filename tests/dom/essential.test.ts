@@ -35,7 +35,7 @@ describe('Essential setup', () => {
     expect(router.currentRoute.value.path).toBe('/essential/hat')
     await settle(20)
     expect($$('.card .name').map((e) => e.textContent)).toEqual(['Test Hat'])
-    expect($('.foot')!.textContent).toContain('Essential Mod: 5 items · 22 files')
+    expect($('.foot')!.textContent).toContain('5 items · 22 files')
     expect($('.foot')!.textContent).not.toContain('index')
   })
 
@@ -69,11 +69,11 @@ describe('Essential setup', () => {
     expect($$('.card .name').map((e) => e.textContent)).toEqual(['Test Hat'])
   })
 
-  it('the modal offers the colour variants', async () => {
+  it('the details offer the colour variants', async () => {
     await connect({ dumps: memorySource(fx.dumps), cache: memorySource(fx.cache) })
     await mountApp(App, { path: '/essential/hat?item=TEST_HAT' })
     await loaded()
-    await vi.waitFor(() => expect($('.p-dialog .variant')?.textContent).toContain('blue'))
+    await vi.waitFor(() => expect($('.details .variant')?.textContent).toContain('blue'))
   })
 
   it('outfit builder: Essential emotes as poses, armor pieces and mode, and mutually exclusive slots', async () => {
@@ -84,7 +84,7 @@ describe('Essential setup', () => {
     await mountApp(App, { path: '/essential/outfit?o=hat:TEST_HAT' })
     await loaded()
     // the pose picker lists Essential's emote category
-    expect($('.controls .pose')).not.toBeNull()
+    expect($('.outfit .pose')).not.toBeNull()
     expect(dress).toHaveBeenLastCalledWith([essentialProvider.itemById!('TEST_HAT')], undefined, { armor: [], armorMode: 'armor' })
     byText('Helmet', 'button')!.click()
     byText('Boots', 'button')!.click()

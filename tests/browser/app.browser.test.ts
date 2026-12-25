@@ -31,7 +31,7 @@ describe('app in the browser', () => {
   it('loads the cloak category from the live CDN', async () => {
     await expect.poll(() => $$('.card').length, { timeout: 60_000 }).toBeGreaterThan(10)
     expect(document.title).toBe('Cloaks · Lunar Client · Asset Viewer')
-    expect($('.foot')!.textContent).toMatch(/Lunar Client: [\d,]+ items/)
+    expect($('.foot')!.textContent).toMatch(/[\d,]+ items/)
     // the shared WebGL canvas sits over the grid
     expect($('.grid-wrap canvas')).toBeTruthy()
   })
@@ -50,22 +50,24 @@ describe('app in the browser', () => {
 
   it('opening a card shows the 3D preview with a WebGL canvas', async () => {
     $$('.card')[0]!.click()
-    await expect.poll(() => $('.p-dialog .canvas canvas'), { timeout: 60_000 }).toBeTruthy()
+    await expect.poll(() => $('.details .canvas canvas'), { timeout: 60_000 }).toBeTruthy()
     await expect.poll(() => location.hash).toContain('item=')
-    $('.p-dialog-close-button')!.click()
-    await expect.poll(() => $('.p-dialog')).toBeNull()
+    $('.expand')!.click()
+    await expect.poll(() => $('.details')!.classList.contains('expanded')).toBe(true)
+    $('.expand')!.click()
+    await expect.poll(() => $('.details')!.classList.contains('expanded')).toBe(false)
   })
 
   it('the theme button flips .app-dark', async () => {
     const was = dark.value
-    $('.controls button')!.click()
+    $('.side .controls button')!.click()
     await expect.poll(() => document.documentElement.classList.contains('app-dark')).toBe(!was)
-    $('.controls button')!.click()
+    $('.side .controls button')!.click()
     await expect.poll(() => document.documentElement.classList.contains('app-dark')).toBe(was)
   })
 
   it('navigates to the home page from the sidebar', async () => {
-    const home = $$('.side .p-menu-item-content').find((e) => e.textContent!.trim() === 'Home')!
+    const home = $$('.side nav .row').find((e) => e.textContent!.trim() === 'Home')!
     home.click()
     await expect.poll(() => $('.home h1')?.textContent).toBe('Asset Viewer')
     await expect.poll(() => location.hash).toBe('#/lunar/home')

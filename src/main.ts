@@ -1,3 +1,4 @@
+import '@fontsource-variable/space-grotesk'
 import 'primeicons/primeicons.css'
 import PrimeVue from 'primevue/config'
 import { createApp } from 'vue'

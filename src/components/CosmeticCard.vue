@@ -9,6 +9,8 @@ import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useCollections } from '../collections'
 import BookmarkButton from './BookmarkButton.vue'
 import AnimatedImage from './AnimatedImage.vue'
+import { saveData } from '../lazy'
+import { useOutfit } from '../outfit'
 import { GRID } from './gridContext'
 import type { CosmeticItem, CosmeticProvider, LoadedModel } from '../providers/types'
 import type { Slot } from '../three/sharedRenderer'
@@ -16,7 +18,9 @@ import type { Slot } from '../three/sharedRenderer'
 // The grid only mounts cards in or near the view, so a card loads its preview at once and drops it when it unmounts.
 
 // selected: ticked; gray: faded (unselected while a selection exists, or selected but filtered out); selecting: a selection exists.
-const props = defineProps<{ provider: CosmeticProvider; item: CosmeticItem; index?: number; selected?: boolean; gray?: boolean; selecting?: boolean }>()
+// opened: shown in the details panel; live: draw the model of an item that has an icon too (a page of emotes).
+// plain: a card to pick from, without a checkbox and bookmark.
+const props = defineProps<{ provider: CosmeticProvider; item: CosmeticItem; index?: number; selected?: boolean; gray?: boolean; selecting?: boolean; opened?: boolean; live?: boolean; plain?: boolean }>()
 defineEmits<{ open: []; select: [] }>()
 
 const grid = inject(GRID)!
@@ -27,6 +31,10 @@ const ext = props.item.render === 'file' ? (props.item.fields.ext as string | un
 const state = ref<'idle' | 'loading' | 'ready' | 'error'>('idle')
 // Saved items show their bookmark without hovering.
 const saved = computed(() => useCollections(props.provider.id).of(props.item.id).length > 0)
+const worn = computed(() => useOutfit(props.provider).wornIds.value.has(props.item.id))
+// An emote says how long it is once it plays.
+const seconds = ref(0)
+const drawn = ref(false)
 
 let slot: Slot | undefined
 let alive = true
@@ -35,32 +43,36 @@ let model: LoadedModel | undefined
 async function activate() {
   if (state.value !== 'idle') return
   state.value = 'loading'
+  // Some 3D items (emotes) have an icon or just their name on the card; on a page of their own they play over it.
+  const plays = !!props.live && props.item.render === '3d' && !!props.item.thumb && !saveData()
   try {
-    if (props.item.render === 'file' || props.item.thumb === 'none') {
-      state.value = 'ready'
-      return
-    }
-    // Some 3D items (emotes) use their icon as the card thumbnail; the model loads in the modal.
-    if (props.item.render === 'image' || props.item.thumb === 'image') {
+    if (props.item.render === 'file' || props.item.thumb === 'none') state.value = 'ready'
+    else if (props.item.render === 'image' || props.item.thumb === 'image') {
       frames.value = props.item.fields.animated ? await props.provider.imageFrames?.(props.item) : undefined
       imgSrc.value = await props.provider.imageUrl(props.item)
       state.value = 'ready'
-      return
-    }
-    const loaded =
-      grid.models.take(props.item.id) ??
-      (await queue(async () => (alive ? props.provider.loadModel(props.item) : undefined), () => (alive ? grid.distance(props.index ?? 0) : 0)))
-    if (!loaded) return
-    // Scrolled away meanwhile; it may well come back.
-    if (!alive) return grid.models.keep(props.item.id, loaded)
-    model = loaded
-    slot = { el: el.value!, place: props.index === undefined ? undefined : () => grid.place(props.index!), object: loaded.object, tick: loaded.tick, still: loaded.still, gray: props.gray }
-    void grid.renderer.add(slot)
-    state.value = 'ready'
+    } else return await draw()
   } catch (e) {
     console.warn(props.item.name, e)
-    state.value = 'error'
+    if (!plays) state.value = 'error'
   }
+  // Without a model the icon stays; the details panel says what is wrong with it.
+  if (plays && alive) await draw().catch((e) => console.warn(props.item.name, e))
+}
+
+async function draw() {
+  const loaded =
+    grid.models.take(props.item.id) ??
+    (await queue(async () => (alive ? props.provider.loadModel(props.item) : undefined), () => (alive ? grid.distance(props.index ?? 0) : 0)))
+  if (!loaded) return
+  // Scrolled away meanwhile; it may well come back.
+  if (!alive) return grid.models.keep(props.item.id, loaded)
+  model = loaded
+  slot = { el: el.value!, place: props.index === undefined ? undefined : () => grid.place(props.index!), object: loaded.object, tick: loaded.tick, still: loaded.still, gray: props.gray }
+  void grid.renderer.add(slot)
+  seconds.value = loaded.timeline?.duration ?? 0
+  drawn.value = true
+  state.value = 'ready'
 }
 
 // 3D previews are drawn by the shared canvas, so the gray state is passed to its slot.
@@ -84,7 +96,7 @@ onBeforeUnmount(() => {
 <template>
   <div
     class="card"
-    :class="{ selected, gray, saved }"
+    :class="{ selected, gray, saved, opened, plain }"
     tabindex="0"
     role="button"
     :aria-label="item.name"
@@ -93,42 +105,55 @@ onBeforeUnmount(() => {
     @keydown.space.self.prevent="$emit('open')"
   >
     <div ref="el" class="view">
-      <AnimatedImage v-if="imgSrc" :src="imgSrc" v-bind="frames" @error="state = 'error'" />
+      <AnimatedImage v-if="imgSrc && !drawn" :src="imgSrc" v-bind="frames" @error="state = 'error'" />
       <div v-else-if="item.render === 'file'" class="filetile"><i class="pi pi-file" /><span>{{ ext || 'file' }}</span></div>
-      <div v-else-if="item.thumb === 'none'" class="filetile"><i class="pi pi-video" /><span>3D</span></div>
+      <div v-else-if="item.thumb === 'none' && !drawn" class="filetile"><i class="pi pi-video" /><span>3D</span></div>
       <i v-if="state === 'loading'" class="pi pi-spin pi-spinner" />
       <i v-else-if="state === 'error'" class="pi pi-exclamation-triangle" title="Failed to load" />
     </div>
     <div class="name" :title="item.name">{{ item.name }}</div>
-    <div class="pick" :class="{ show: selecting || selected }" @click.stop>
-      <input type="checkbox" class="tick" :checked="!!selected" :title="selected ? 'Deselect' : 'Select'" :aria-label="`Select ${item.name}`" @change="$emit('select')" />
-    </div>
-    <div class="coll" :class="{ show: saved || grid.panelFor.value === item.id }" @click.stop>
-      <BookmarkButton :provider="provider.id" :item-id="item.id" @click="(e: Event) => grid.openPanel(e, item.id)" />
-    </div>
+    <template v-if="!plain">
+      <div class="sub" :class="{ worn }">{{ worn ? 'Worn' : seconds ? `${seconds.toFixed(1)} s` : (item.fields.provider ?? item.fields.category) }}</div>
+      <div class="pick" :class="{ show: selecting || selected }" @click.stop>
+        <input type="checkbox" class="tick" :checked="!!selected" :title="selected ? 'Deselect' : 'Select'" :aria-label="`Select ${item.name}`" @change="$emit('select')" />
+      </div>
+      <div class="coll" :class="{ show: saved || grid.panelFor.value === item.id }" @click.stop>
+        <BookmarkButton :provider="provider.id" :item-id="item.id" @click="(e: Event) => grid.openPanel(e, item.id)" />
+      </div>
+    </template>
   </div>
 </template>
 
 <style scoped>
-.card { position: relative; background: var(--av-card); border: 1px solid var(--av-border); border-radius: 10px; cursor: pointer; overflow: hidden; contain: strict; }
-.card:hover { border-color: var(--p-primary-color); }
-.pick { position: absolute; top: 0.4rem; left: 0.4rem; z-index: 3; opacity: 0; transition: opacity 0.15s; }
-/* States while a selection exists: selected = accent outline; gray = faded; selected but filtered out = gray with a dashed outline. */
-.card.selected { outline: 2px solid var(--p-primary-color); outline-offset: -1px; }
-.card.gray .view, .card.gray .name { filter: grayscale(1) opacity(0.5); }
-.card.selected.gray { outline-style: dashed; }
-/* Top right; SharedRenderer cuts this corner out of the 3D canvas (which sits above the cards) so it stays visible. */
-.coll { position: absolute; top: 0.4rem; right: 0.4rem; z-index: 3; opacity: 0; transition: opacity 0.15s; }
-.card:hover .coll, .coll.show { opacity: 1; }
-.card:hover .pick, .pick.show { opacity: 1; }
-.card:focus-visible { outline: 2px solid var(--p-primary-color); outline-offset: 1px; }
+/* Cells of one sheet, parted by hairlines. */
+.card { position: relative; border-right: 1px solid var(--av-border); border-bottom: 1px solid var(--av-border); cursor: pointer; overflow: hidden; contain: strict; }
+.card:hover { background: var(--av-card); }
+.card.opened, .card.selected { background: var(--av-card); }
+/* Drawn over the cell, so it takes no space. */
+.card::after { content: ''; position: absolute; inset: 0; border: 2px solid transparent; pointer-events: none; z-index: 4; }
+.card.opened::after { border-color: var(--p-primary-color); }
+/* States while a selection exists: selected = outlined; gray = faded; selected but filtered out = gray with a dashed outline. */
+.card.selected::after { border: 1px solid var(--p-primary-color); }
+.card.selected.opened::after { border-width: 2px; }
+.card.selected.gray::after { border-style: dashed; }
+.card.gray .view, .card.gray .name, .card.gray .sub { filter: grayscale(1) opacity(0.5); }
+.card:focus-visible { outline: 0; }
+.card:focus-visible::after { border: 2px solid var(--p-primary-color); }
+/* SharedRenderer cuts these two corners out of the 3D canvas (which lies above the cards) so they stay visible. */
+.pick { position: absolute; top: 0.6rem; left: 0.6rem; z-index: 3; opacity: 0.45; transition: opacity 0.15s; }
+.coll { position: absolute; top: 0.25rem; right: 0.25rem; z-index: 3; opacity: 0.45; transition: opacity 0.15s; }
+.card:hover .coll, .coll.show, .card:hover .pick, .pick.show { opacity: 1; }
 /* Keyboard users tab onto these, and touch screens have no hover to reveal them. */
 .card:focus-within .pick, .card:focus-within .coll { opacity: 1; }
 @media (hover: none) { .pick, .coll { opacity: 1; } }
 .view { position: relative; aspect-ratio: 1; display: grid; place-items: center; overflow: hidden; }
-.view .pi-exclamation-triangle { opacity: 0.4; }
-.filetile { display: grid; place-items: center; gap: 0.25rem; opacity: 0.7; font-size: 0.8rem; text-transform: uppercase; }
-.filetile .pi { font-size: 2.5rem; }
-/* CosmeticGrid counts on this height (NAME_REM). */
-.name { height: 2.25rem; line-height: 1.25rem; padding: 0.5rem 0.75rem; font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.view .fit { inset: 14%; }
+.view .pi-spinner, .view .pi-exclamation-triangle { grid-area: 1 / 1; color: var(--av-mute); }
+.filetile { display: grid; place-items: center; gap: 0.25rem; color: var(--av-mute); font-size: 0.8rem; }
+.filetile .pi { font-size: 2.2rem; }
+/* CardGrid counts on these heights (NAME_REM, PLAIN_REM). */
+.name { height: 1.4rem; line-height: 1.4rem; padding: 0 0.8rem; font-size: 0.875rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sub { height: 1.7rem; line-height: 1.2rem; padding: 0 0.8rem; font-size: 0.775rem; color: var(--av-mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sub.worn { color: var(--p-primary-color); }
+.plain .name { height: 1.9rem; font-size: 0.8rem; text-align: center; }
 </style>

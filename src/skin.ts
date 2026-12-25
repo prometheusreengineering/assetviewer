@@ -14,9 +14,11 @@ watch(skinName, (v) => {
   } catch {}
 })
 
-// Modal "Show on player" preferences, kept while browsing.
+// Details panel preferences, kept while browsing.
 export const showOnPlayer = ref(false)
 export const playerEmoteId = ref<string | null>(null)
+/** Emotes in the details panel are played wearing the outfit. */
+export const emoteInOutfit = ref(false)
 
 type Rect = [number, number, number, number]
 function fill(g: OffscreenCanvasRenderingContext2D, color: string, ...rects: Rect[]) {

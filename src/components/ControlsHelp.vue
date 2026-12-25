@@ -8,7 +8,7 @@ const TIP = { value: HELP, class: 'help-tip' }
 </script>
 
 <template>
-  <i v-tooltip.left="TIP" class="pi pi-question-circle help" />
+  <i v-tooltip.top="TIP" class="pi pi-question-circle help" />
 </template>
 
 <style scoped>

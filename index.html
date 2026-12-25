@@ -8,8 +8,7 @@
     <meta name="keywords" content="Lunar Client cosmetics, Dawn Client cosmetics, Essential Mod cosmetics, PolyPlus cosmetics, Laby Client cosmetics, LabyMod cosmetics, Badlion Client cosmetics, Minecraft cosmetics viewer, Minecraft cloaks, wings, emotes, 3D model viewer" />
     <meta name="robots" content="index, follow, max-image-preview:large" />
     <meta name="color-scheme" content="dark light" />
-    <meta name="theme-color" content="#0b1210" media="(prefers-color-scheme: dark)" />
-    <meta name="theme-color" content="#f8fafc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#000000" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -48,12 +47,11 @@
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
       }
     </script>
-    <!-- The page's frame while the code downloads. Same sizes as ProviderView and same colours as style.css's tokens. -->
+    <!-- The page's frame while the code downloads. Same sizes as ProviderView and same colours as style.css's tokens (dark: the default theme). -->
     <style>
-      .boot { --b: #f8fafc; --l: #e2e8f0; --c: #fff; height: 100vh; display: flex; background: var(--b); }
-      .boot-side { width: 250px; padding: 0.75rem; box-sizing: border-box; border-right: 1px solid var(--l); }
-      .boot-side div { height: 60px; border: 1px solid var(--l); border-radius: 8px; background: var(--c); box-sizing: border-box; }
-      @media (prefers-color-scheme: dark) { .boot { --b: #09090b; --l: #27272a; --c: #18181b; } }
+      .boot { --b: #000; --l: #23272f; --c: #0d0f13; height: 100vh; display: flex; background: var(--b); }
+      .boot-side { width: 244px; padding: 0.75rem; box-sizing: border-box; border-right: 1px solid var(--l); }
+      .boot-side div { height: 48px; border-radius: 12px; background: var(--c); box-sizing: border-box; }
       @media (max-width: 768px) { .boot { display: block; } .boot-side { width: 100%; padding: 0.5rem; border-right: 0; border-bottom: 1px solid var(--l); } .boot-side div { height: 45px; } }
     </style>
   </head>

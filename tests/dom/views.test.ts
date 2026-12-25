@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
-import CompareDialog from '../../src/components/CompareDialog.vue'
+import CompareView from '../../src/components/CompareView.vue'
 import CosmeticGrid from '../../src/components/CosmeticGrid.vue'
 import OutfitBuilder from '../../src/components/OutfitBuilder.vue'
 import { skinName } from '../../src/skin'
@@ -20,17 +20,17 @@ beforeEach(() => {
   FakeWebGLRenderer.instances = []
 })
 
-describe('CompareDialog', () => {
+describe('CompareView', () => {
   const two = [ITEMS[0]!, ITEMS[1]!]
   it('closing while panes load starts no render loop and gives the context back', async () => {
     const provider = fakeProvider()
     let finish!: (m: ReturnType<typeof fakeModel>) => void
     provider.loadModel = vi.fn(() => new Promise<ReturnType<typeof fakeModel>>((res) => (finish = res)))
     const raf = vi.spyOn(globalThis, 'requestAnimationFrame')
-    const { wrapper } = await mountApp(CompareDialog, { props: { provider, items: two, visible: true } })
+    const { wrapper } = await mountApp(CompareView, { props: { provider, items: two } })
     await settle(30)
     const r = FakeWebGLRenderer.instances.at(-1)!
-    await wrapper.setProps({ visible: false })
+    wrapper.unmount()
     expect(r.forceContextLoss).toHaveBeenCalled()
     raf.mockClear()
     const late = fakeModel()
@@ -41,12 +41,12 @@ describe('CompareDialog', () => {
   })
   it('one renderer for all panes; images and files get their own pane content', async () => {
     const provider = fakeProvider()
-    await mountApp(CompareDialog, { props: { provider, items: [...two, ITEMS[2]!], visible: true } })
+    await mountApp(CompareView, { props: { provider, items: [...two, ITEMS[2]!] } })
     await settle(30)
-    await vi.waitFor(() => expect($('.p-dialog-title')?.textContent).toBe('Compare 3 items'))
+    expect($('.compare h1')!.textContent).toBe('Compare 3 items')
     expect(FakeWebGLRenderer.instances).toHaveLength(1)
     expect($$('.pane')).toHaveLength(3)
-    expect($$('.pane .label').map((e) => e.textContent)).toEqual(['Model One', 'Image One', 'File One'])
+    expect($$('.head .label').map((e) => e.textContent)).toEqual(['Model One', 'Image One', 'File One'])
     expect(provider.loadModel).toHaveBeenCalledTimes(1)
     expect(provider.imageUrl).toHaveBeenCalledWith(ITEMS[1])
     expect($('.pane .file')).toBeTruthy()
@@ -54,31 +54,34 @@ describe('CompareDialog', () => {
   it('a field table marks rows whose values differ', async () => {
     const provider = fakeProvider()
     provider.info = vi.fn((it: CosmeticItem): Record<string, string> => (it.id === 'm1' ? { Type: '3D', Same: 'x', Only: 'here' } : { Type: '2D', Same: 'x' }))
-    await mountApp(CompareDialog, { props: { provider, items: two, visible: true } })
+    await mountApp(CompareView, { props: { provider, items: two } })
     await settle(30)
-    const rows = $$('.fields tr').slice(1)
-    expect(rows.map((r) => [r.querySelector('th')!.textContent, r.classList.contains('differs')])).toEqual([
+    const rows = $$('.fields .line')
+    expect(rows.map((r) => [r.querySelector('.key')!.textContent, r.classList.contains('differs')])).toEqual([
       ['Type', true],
       ['Same', false],
       ['Only', true],
     ])
     expect(rows[2]!.textContent).toContain('—')
+    press(byText('Only differences', 'label')!.querySelector('input'))
+    await nextTick()
+    expect($$('.fields .key').map((e) => e.textContent)).toEqual(['Type', 'Only'])
   })
   it('a pane that fails shows the error; hiding disposes everything', async () => {
     const provider = fakeProvider()
     const ok = fakeModel()
     provider.loadModel = vi.fn().mockResolvedValueOnce(ok).mockRejectedValueOnce(new Error('nope'))
-    const { wrapper } = await mountApp(CompareDialog, { props: { provider, items: [ITEMS[0]!, { ...ITEMS[0]!, id: 'm2' }], visible: true } })
+    const { wrapper } = await mountApp(CompareView, { props: { provider, items: [ITEMS[0]!, { ...ITEMS[0]!, id: 'm2' }] } })
     await settle(30)
     expect($('.pane .err')!.textContent).toContain('nope')
-    await wrapper.setProps({ visible: false })
+    wrapper.unmount()
     await settle()
     expect(ok.dispose).toHaveBeenCalled()
     expect(FakeWebGLRenderer.instances[0]!.disposed).toBe(true)
   })
   it('the free-rotate preference swaps the controls live', async () => {
     freeRotate.value = false
-    await mountApp(CompareDialog, { props: { provider: fakeProvider(), items: two, visible: true } })
+    await mountApp(CompareView, { props: { provider: fakeProvider(), items: two } })
     await settle(30)
     freeRotate.value = true
     await nextTick()
@@ -131,16 +134,16 @@ describe('CosmeticGrid', () => {
     await wrapper.findAll('.card')[1]!.trigger('click')
     await settle(30)
     expect(router.currentRoute.value.query).toEqual({ q: 'x', item: 'i1' })
-    await vi.waitFor(() => expect($('.p-dialog-title')?.textContent).toBe('Image One'))
-    press($('.p-dialog-close-button'))
+    await vi.waitFor(() => expect($('.details .title')?.textContent).toBe('Image One'))
+    press($('.details .close'))
     await settle()
     expect(router.currentRoute.value.query).toEqual({ q: 'x' })
   })
-  it('?cmp= with 2+ known items opens the compare dialog', async () => {
+  it('?cmp= with 2+ known items opens the comparison', async () => {
     const { router } = await mountApp(CosmeticGrid, { props: props(), path: '/lunar/hat?cmp=m1,nope,i1' })
     await settle(30)
-    await vi.waitFor(() => expect($('.p-dialog-title')?.textContent).toBe('Compare 2 items'))
-    press($('.p-dialog-close-button'))
+    await vi.waitFor(() => expect($('.compare h1')?.textContent).toBe('Compare 2 items'))
+    press($('.compare .back'))
     await settle()
     expect(router.currentRoute.value.query.cmp).toBeUndefined()
   })
@@ -181,10 +184,12 @@ describe('OutfitBuilder', () => {
     const provider = outfitProvider()
     await mountApp(OutfitBuilder, { props: { provider }, path: '/lunar/outfit?o=hat:h2,cloak:c1&e=e1' })
     await settle(30)
-    expect($$('.slot > span').map((s) => s.textContent)).toEqual(['Hats', 'Cloaks'])
+    expect($$('.slot .cat').map((s) => s.textContent)).toEqual(['Hats', 'Cloaks'])
+    expect($$('.slot .item').map((s) => s.textContent)).toEqual(['Hat 2', 'Cloak 1'])
     expect(provider.dressPlayer).toHaveBeenLastCalledWith([HATS[1], CLOAKS[0]], EMOTES[0])
     expect($('.count')!.textContent).toBe('2 worn')
-    expect(FakeWebGLRenderer.instances).toHaveLength(1)
+    // the player, the items to pick from, the pictures in the slots
+    expect(FakeWebGLRenderer.instances).toHaveLength(3)
   })
   it('falls back to the saved outfit; Clear empties it and updates URL and storage', async () => {
     localStorage.setItem('assetviewer.outfit', JSON.stringify({ o: 'hat:h1' }))

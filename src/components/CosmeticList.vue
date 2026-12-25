@@ -5,7 +5,7 @@ import { formatBytes } from '../format'
 import type { CosmeticItem } from '../providers/types'
 
 // Compact table alternative to the card grid: same selection and gray states, click a row to open it.
-const props = defineProps<{ items: CosmeticItem[]; selected: Set<string>; grayOf: (id: string) => boolean; scroller?: HTMLElement }>()
+const props = defineProps<{ items: CosmeticItem[]; selected: Set<string>; grayOf: (id: string) => boolean; opened?: string; scroller?: HTMLElement }>()
 defineEmits<{ open: [item: CosmeticItem]; select: [id: string] }>()
 const size = (it: CosmeticItem) => (typeof it.fields.size === 'number' && it.fields.size ? formatBytes(it.fields.size) : '')
 
@@ -31,7 +31,7 @@ const shown = computed(() => props.items.slice(rows.first.value, rows.last.value
       v-for="it in shown"
       :key="it.id"
       class="row"
-      :class="{ selected: selected.has(it.id), gray: grayOf(it.id) }"
+      :class="{ selected: selected.has(it.id), gray: grayOf(it.id), opened: opened === it.id }"
       tabindex="0"
       role="button"
       :aria-label="it.name"
@@ -51,12 +51,11 @@ const shown = computed(() => props.items.slice(rows.first.value, rows.last.value
 </template>
 
 <style scoped>
-.list { padding: 0.5rem 1rem 1rem; }
+.list { padding: 0 1rem 1rem; }
 .row { display: grid; grid-template-columns: 2rem minmax(0, 3fr) minmax(0, 1.5fr) 5rem 5rem 7rem; gap: 0.75rem; align-items: center; height: 2.4rem; padding: 0 0.5rem; border-bottom: 1px solid var(--av-border); cursor: pointer; font-size: 0.9rem; contain: strict; }
-.row:not(.head):hover { background: var(--av-hover); }
-.row.head { position: sticky; top: 0; z-index: 1; background: var(--av-bg); cursor: default; font-size: 0.8rem; text-transform: uppercase; contain: none; }
-/* Not the row itself: the rows passing under it would show through. */
-.row.head > * { opacity: 0.7; }
+.row:not(.head):hover, .row.opened { background: var(--av-card); }
+.row.opened { box-shadow: inset 2px 0 var(--p-primary-color); }
+.row.head { position: sticky; top: 0; z-index: 1; background: var(--av-bg); cursor: default; font-size: 0.8rem; color: var(--av-mute); contain: none; }
 .row > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .num { text-align: right; font-variant-numeric: tabular-nums; }

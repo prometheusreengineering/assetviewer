@@ -1,7 +1,9 @@
 import { Mesh, type MeshLambertMaterial } from 'three'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { VueWrapper } from '@vue/test-utils'
 import { nextTick } from 'vue'
-import CosmeticModal from '../../src/components/CosmeticModal.vue'
+import DetailsPanel from '../../src/components/DetailsPanel.vue'
+import { useOutfit } from '../../src/outfit'
 import { playerEmoteId, showOnPlayer } from '../../src/skin'
 import { wireframe } from '../../src/viewPrefs'
 import { fakeModel, fakeProvider, ITEMS } from '../helpers/fakeProvider'
@@ -28,34 +30,29 @@ const menuLabels = async () => {
 }
 
 async function open(item = ITEMS[0]!, provider = fakeProvider()) {
-  const m = await mountApp(CosmeticModal, { props: { provider, item: null } })
+  const m = await mountApp(DetailsPanel, { props: { provider, item: null } })
   await m.wrapper.setProps({ item })
   await settle(30)
   return { ...m, provider }
 }
 
-describe('CosmeticModal: pose picker and late results', () => {
+describe('DetailsPanel: pose picker and late results', () => {
   const dressable = (extra: Record<string, unknown> = {}) => {
     const p = fakeProvider([...ITEMS, { id: 'pose1', name: 'Pose In Own Category', category: 'emote', render: '3d', fields: {} }])
     p.dressPlayer = vi.fn(async () => fakeModel())
     return Object.assign(p, extra)
   }
-  const poseOptions = async () => {
-    press($('.pose')!)
-    await settle()
-    return $$('.p-select-option').map((e) => e.textContent)
-  }
+  // The open list only draws what is in view, and nothing has a height here.
+  const poseOptions = (m: Awaited<ReturnType<typeof open>>) => ((m.wrapper.findComponent('.pose') as VueWrapper).props() as { options: { label: string }[] }).options.map((o) => o.label)
 
   it("offers the provider's own pose category", async () => {
     showOnPlayer.value = true
-    await open(ITEMS[0], dressable({ emoteCategory: 'emote' }))
-    expect(await poseOptions()).toEqual(['Pose In Own Category'])
+    expect(poseOptions(await open(ITEMS[0], dressable({ emoteCategory: 'emote' })))).toEqual(['Pose In Own Category'])
   })
 
   it("defaults to Lunar Client's category when the provider names none", async () => {
     showOnPlayer.value = true
-    await open(ITEMS[0], dressable())
-    expect(await poseOptions()).toEqual(['Emote One'])
+    expect(poseOptions(await open(ITEMS[0], dressable()))).toEqual(['Emote One'])
   })
 
   it("offers no poses to a provider that can't pose an outfit", async () => {
@@ -110,7 +107,7 @@ describe('CosmeticModal: pose picker and late results', () => {
   })
 })
 
-describe('CosmeticModal: giving back and exporting', () => {
+describe('DetailsPanel: giving back and exporting', () => {
   it('closing gives the WebGL context back', async () => {
     const { wrapper } = await open()
     const r = FakeWebGLRenderer.instances[0]!
@@ -133,12 +130,12 @@ describe('CosmeticModal: giving back and exporting', () => {
   })
 })
 
-describe('CosmeticModal', () => {
+describe('DetailsPanel', () => {
   it('3D: loads the model into its own renderer with info rows and a download menu', async () => {
     const { provider } = await open()
     expect(provider.loadModel).toHaveBeenCalledWith(ITEMS[0])
     expect(provider.ensureDimensions).toHaveBeenCalled()
-    expect($('.p-dialog-title')!.textContent).toBe('Model One')
+    expect($('.details .title')!.textContent).toBe('Model One')
     expect(FakeWebGLRenderer.instances).toHaveLength(1)
     expect($('.canvas canvas')).toBe(FakeWebGLRenderer.instances[0]!.domElement)
     await vi.waitFor(() => expect(FakeWebGLRenderer.instances[0]!.render).toHaveBeenCalled())
@@ -178,14 +175,14 @@ describe('CosmeticModal', () => {
     const provider = fakeProvider()
     provider.loadModel = vi.fn(async () => fakeModel({ states: ['idle', 'main'], state: 'idle' }))
     const a = await open(ITEMS[0], provider)
-    expect($$('.actions .p-select')).toHaveLength(0)
+    expect($$('.options .state')).toHaveLength(0)
     a.wrapper.unmount()
     const p2 = fakeProvider()
     const model = fakeModel({ states: ['idle', 'elytra'], state: 'idle' })
     p2.loadModel = vi.fn(async () => model)
     await open(ITEMS[0], p2)
-    expect($$('.actions .p-select')).toHaveLength(1)
-    expect($('.actions .p-select')!.textContent).toContain('Idle')
+    expect($$('.options .state')).toHaveLength(1)
+    expect($('.options .state')!.textContent).toContain('Idle')
   })
 
   it('emotes get play/pause and a scrubber driving the timeline', async () => {
@@ -200,14 +197,14 @@ describe('CosmeticModal', () => {
     expect(timeline.paused).toBe(true)
     expect($('button[title="Play"]')).toBeTruthy()
     // emotes can't be worn
-    expect(byText('Show on player', 'label')).toBeUndefined()
+    expect(byText('On player', 'label')).toBeUndefined()
   })
 
-  it('"Show on player" dresses a player instead and offers emote poses', async () => {
+  it('"On player" dresses a player instead and offers emote poses', async () => {
     const provider = fakeProvider()
     provider.dressPlayer = vi.fn(async () => fakeModel())
     await open(ITEMS[0], provider)
-    expect(byText('Show on player', 'label')).toBeTruthy()
+    expect(byText('On player', 'label')).toBeTruthy()
     showOnPlayer.value = true
     await settle(30)
     expect(provider.dressPlayer).toHaveBeenCalledWith([ITEMS[0]], undefined)
@@ -230,17 +227,46 @@ describe('CosmeticModal', () => {
     expect(mat.wireframe).toBe(false)
   })
 
-  it('pin makes the mask see-through; closing unpins and emits close', async () => {
+  it('grows to a large view and back; Escape steps back before it closes a sheet', async () => {
     const { wrapper } = await open()
-    press($('button .pi-thumbtack')!.closest('button'))
-    await settle()
-    expect($('.p-dialog-mask')!.classList.contains('pin-mask')).toBe(true)
-    press($('.p-dialog-close-button'))
-    await settle()
+    const esc = async () => (dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })), await nextTick())
+    expect($('.details .close')).toBeNull()
+    await wrapper.setProps({ sheet: true })
+    press($('.expand'))
+    await nextTick()
+    expect($('.details')!.classList.contains('expanded')).toBe(true)
+    expect(wrapper.emitted('expand')).toEqual([[true]])
+    await esc()
+    expect($('.details')!.classList.contains('expanded')).toBe(false)
+    expect(wrapper.emitted('close')).toBeUndefined()
+    await esc()
     expect(wrapper.emitted('close')).toHaveLength(1)
+    press($('.details .close'))
+    expect(wrapper.emitted('close')).toHaveLength(2)
   })
 
-  it('switching items tears down the old model and renderer', async () => {
+  it('Wear puts it on, and takes it off again; an emote becomes the pose', async () => {
+    const provider = fakeProvider()
+    provider.dressPlayer = vi.fn(async () => fakeModel())
+    provider.categories = () => [{ id: 'hat', label: 'Hats', icon: '', count: 1, group: 'Cosmetics (3D)' }]
+    const { wrapper, router } = await open(ITEMS[0], provider)
+    press($('.wear'))
+    await settle()
+    expect(useOutfit(provider).outfit.value).toEqual({ hat: 'm1' })
+    expect($('.wear')!.textContent).toBe('Take off')
+    press($('.wear'))
+    await settle()
+    expect(useOutfit(provider).outfit.value).toEqual({})
+    await wrapper.setProps({ item: ITEMS[3]! })
+    await settle(30)
+    expect($('.wear')).toBeNull()
+    press(byText('Use as pose', 'button'))
+    await settle()
+    expect(useOutfit(provider).emoteId.value).toBe('e1')
+    expect(router.currentRoute.value.path).toBe('/lunar/outfit')
+  })
+
+  it('switching items drops the old model and keeps the renderer', async () => {
     const provider = fakeProvider()
     const first = fakeModel()
     provider.loadModel = vi.fn().mockResolvedValueOnce(first).mockResolvedValue(fakeModel())
@@ -248,10 +274,11 @@ describe('CosmeticModal', () => {
     await wrapper.setProps({ item: { ...ITEMS[0]!, id: 'm9', name: 'Other' } })
     await settle(30)
     expect(first.dispose).toHaveBeenCalled()
-    expect(FakeWebGLRenderer.instances[0]!.disposed).toBe(true)
+    expect(FakeWebGLRenderer.instances).toHaveLength(1)
+    expect(FakeWebGLRenderer.instances[0]!.disposed).toBe(false)
     await wrapper.setProps({ item: null })
     await settle()
-    expect(FakeWebGLRenderer.instances[1]!.disposed).toBe(true)
+    expect(FakeWebGLRenderer.instances[0]!.disposed).toBe(true)
   })
 
   it('a deep-linked item opens on mount; a load error is shown', async () => {
@@ -259,19 +286,19 @@ describe('CosmeticModal', () => {
     provider.loadModel = vi.fn(async () => {
       throw new Error('broken model')
     })
-    await mountApp(CosmeticModal, { props: { provider, item: ITEMS[0]! } })
+    await mountApp(DetailsPanel, { props: { provider, item: ITEMS[0]! } })
     await settle(30)
     expect(provider.loadModel).toHaveBeenCalled()
     expect($('.err')!.textContent).toContain('broken model')
   })
 
-  it('copy link writes the page url', async () => {
+  it('copy link names the item, also one the address does not have', async () => {
     const write = vi.fn(async () => {})
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: write }, configurable: true })
     await open()
     press(byText('Copy link', 'button'))
     await settle()
-    expect(write).toHaveBeenCalledWith(location.href)
+    expect(write).toHaveBeenCalledWith(expect.stringMatching(/\/lunar\/hat\?item=m1$/))
     expect(byText('Copied', 'button')).toBeTruthy()
   })
 })

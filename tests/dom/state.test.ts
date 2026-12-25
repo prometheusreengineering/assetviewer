@@ -255,35 +255,23 @@ describe('viewPrefs', () => {
 
 describe('theme', () => {
   const html = document.documentElement
-  it('follows the OS preference when nothing is saved', async () => {
-    const mm = vi.spyOn(window, 'matchMedia')
-    mm.mockImplementation((q: string) => ({ matches: q.includes('light') }) as MediaQueryList)
-    const light = await fresh<Theme>('../../src/theme')
-    expect(light.dark.value).toBe(false)
-    expect(html.classList.contains('app-dark')).toBe(false)
-    // the immediate watch already saved the resolved choice
-    expect(localStorage.getItem('assetviewer.theme')).toBe('light')
-    localStorage.clear()
-    mm.mockImplementation(() => ({ matches: false }) as MediaQueryList)
-    const dark = await fresh<Theme>('../../src/theme')
-    expect(dark.dark.value).toBe(true)
+  it('is dark for everyone who has not chosen, whatever the system prefers', async () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation((q: string) => ({ matches: q.includes('light') }) as MediaQueryList)
+    // Written by earlier versions from the system's preference.
+    localStorage.setItem('assetviewer.theme', 'light')
+    const t = await fresh<Theme>('../../src/theme')
+    expect(t.dark.value).toBe(true)
     expect(html.classList.contains('app-dark')).toBe(true)
+    expect(localStorage.getItem('assetviewer.colours')).toBeNull()
   })
   it('a saved choice wins, and toggling updates the class and storage', async () => {
-    localStorage.setItem('assetviewer.theme', 'light')
+    localStorage.setItem('assetviewer.colours', 'light')
     const t = await fresh<Theme>('../../src/theme')
     expect(t.dark.value).toBe(false)
     t.dark.value = true
     await nextTick()
     expect(html.classList.contains('app-dark')).toBe(true)
-    expect(localStorage.getItem('assetviewer.theme')).toBe('dark')
-  })
-  it('defaults to dark when matchMedia is missing', async () => {
-    const saved = window.matchMedia
-    // @ts-expect-error simulating a browser without matchMedia
-    window.matchMedia = undefined
-    const t = await fresh<Theme>('../../src/theme').finally(() => (window.matchMedia = saved))
-    expect(t.dark.value).toBe(true)
+    expect(localStorage.getItem('assetviewer.colours')).toBe('dark')
   })
 })
 
