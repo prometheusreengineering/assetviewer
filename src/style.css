@@ -37,10 +37,15 @@ code, pre { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; }
 .btn.quiet { background: none; color: var(--av-soft); }
 .btn.quiet:hover:not(:disabled) { background: var(--av-card); }
 .btn.on { background: var(--p-primary-color); color: var(--p-primary-contrast-color); }
+.btn.on:hover:not(:disabled) { background: var(--p-primary-hover-color); }
 .btn.square { width: 2.6rem; padding: 0; flex: none; }
 .btn:disabled { opacity: 0.45; cursor: default; }
 .btn:focus-visible, .switch-row:focus-within { outline: 2px solid var(--p-primary-color); outline-offset: 2px; }
 .btn .pi { font-size: 0.95rem; }
+/* What closes a dialog or a sheet. */
+.close-icon { width: 1rem; height: 1rem; flex: none; }
+.p-dialog .p-dialog-close-button.p-button { width: 2.25rem; height: 2.25rem; border: 0; border-radius: 10px; background: var(--av-hover); color: var(--av-text); }
+.p-dialog .p-dialog-close-button.p-button:hover { background: var(--av-border); color: var(--av-text); }
 /* A switch and its label. */
 .switch-row { display: inline-flex; align-items: center; gap: 0.65rem; min-height: 2.2rem; border-radius: 6px; font-size: 0.9rem; cursor: pointer; }
 /* A native checkbox drawn like PrimeVue's, for lists that show many at once. */

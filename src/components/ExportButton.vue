@@ -7,6 +7,7 @@ import { download } from '../download'
 import { formatBytes } from '../format'
 import type { CosmeticItem, CosmeticProvider } from '../providers/types'
 import { provideMinis } from '../minis'
+import CloseIcon from './CloseIcon.vue'
 import ItemThumb from './ItemThumb.vue'
 
 const props = defineProps<{ provider: CosmeticProvider; items: CosmeticItem[]; name: string; disabled?: boolean; main?: boolean }>()
@@ -85,6 +86,7 @@ provideMinis(list, layer)
 <template>
   <button type="button" class="btn" :class="{ main }" :disabled="disabled || !items.length || !provider.sourceFiles" @click="start"><i class="pi pi-download" />Export</button>
   <Dialog :visible="open" modal :draggable="false" :header="`Export ${items.length.toLocaleString()} ${items.length === 1 ? 'item' : 'items'}`" :style="{ width: 'min(500px, 94vw)' }" @update:visible="(v: boolean) => !v && cancel()">
+    <template #closeicon><CloseIcon /></template>
     <div ref="list" class="list">
       <div class="inner">
         <div ref="layer" class="layer" />

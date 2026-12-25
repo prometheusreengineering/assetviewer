@@ -541,7 +541,7 @@ async function wearAll() {
             <div class="view-options">
               <SelectButton v-model="view" :options="VIEWS" option-value="value" option-label="title" :allow-empty="false" aria-label="View" />
               <label v-if="view === 'grid'" class="zoom"><span>Cards per row <b>{{ cols }}</b></span><Slider v-model="cols" :min="2" :max="12" class="slider" aria-label="Cards per row" /></label>
-              <label v-if="view === 'grid'" class="switch-row" title="Everywhere models are shown"><ToggleSwitch v-model="autoRotate" /> Rotate models</label>
+              <label v-if="view === 'grid'" class="switch-row" title="Everywhere models are shown">Rotate models<ToggleSwitch v-model="autoRotate" /></label>
             </div>
           </Popover>
         </template>
@@ -593,9 +593,18 @@ section.main { position: relative; flex: 1; min-width: 0; min-height: 0; display
 .title .text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .count { font-size: 0.875rem; font-weight: 450; color: var(--av-mute); white-space: nowrap; }
 .view-options { display: flex; flex-direction: column; gap: 0.9rem; width: 15rem; padding: 0.25rem; }
-.zoom { display: flex; flex-direction: column; gap: 0.9rem; font-size: 0.9rem; }
+.zoom { display: flex; flex-direction: column; gap: 0.45rem; font-size: 0.9rem; }
 .zoom span { display: flex; justify-content: space-between; }
-.slider { margin: 0 0.6rem 0.3rem; }
+/* The handle is centred on the ends of its track, so the track is shorter and its ends drawn on: all edges line up. */
+.slider.p-slider { width: auto; margin: 0 10px; }
+.slider :deep(.p-slider-track)::before, .slider :deep(.p-slider-track)::after { content: ''; position: absolute; top: 0; bottom: 0; width: 12px; background: inherit; }
+.slider :deep(.p-slider-track)::before { left: -10px; border-radius: 3px 0 0 3px; background: var(--p-primary-color); }
+.slider :deep(.p-slider-track)::after { right: -10px; border-radius: 0 3px 3px 0; }
+.slider :deep(.p-slider-handle) { z-index: 1; }
+.slider :deep(.p-slider-range) { z-index: 1; }
+.view-options .switch-row { justify-content: space-between; }
+.view-options :deep(.p-selectbutton) { display: flex; }
+.view-options :deep(.p-togglebutton) { flex: 1; }
 @media (max-width: 768px) {
   .layout { flex-direction: column; }
   .side { width: 100%; flex-direction: row; flex-wrap: wrap; align-items: stretch; gap: 0.5rem; padding: 0.5rem; border-right: 0; border-bottom: 1px solid var(--av-border); }

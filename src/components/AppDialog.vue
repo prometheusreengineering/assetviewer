@@ -5,6 +5,7 @@ import Dialog from 'primevue/dialog'
 import InputText from 'primevue/inputtext'
 import { ref, watch } from 'vue'
 import { dialog } from '../dialogs'
+import CloseIcon from './CloseIcon.vue'
 
 const text = ref('')
 const dontAsk = ref(false)
@@ -40,6 +41,7 @@ function close(ok: boolean) {
     <template #header>
       <span class="title icon-text"><i v-if="dialog?.icon" :class="[dialog.icon, { danger: dialog.danger, warn: dialog.warn }]" />{{ dialog?.title }}</span>
     </template>
+    <template #closeicon><CloseIcon /></template>
     <form v-if="dialog" class="body" @submit.prevent="close(true)">
       <p v-if="dialog.message" class="msg">{{ dialog.message }}</p>
       <InputText v-if="dialog.input !== undefined" v-model="text" :placeholder="dialog.placeholder" fluid autofocus />
