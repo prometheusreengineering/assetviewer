@@ -20,6 +20,8 @@ export default mergeConfig(
             testTimeout: 120_000,
             hookTimeout: 120_000,
             browser: { enabled: true, headless: true, provider: playwright(), instances: [{ browser: 'chromium' }], viewport: { width: 1280, height: 800 } },
+            // The default (63315) is in a range Windows may keep for itself.
+            api: { port: 5315 },
           },
         },
       ],
