@@ -559,7 +559,8 @@ async function wearAll() {
 /* Only a wrapper for the phone layout; on a desktop its children are the sidebar's own rows. */
 .side-body { display: contents; }
 .menu-toggle { display: none; }
-.side-menu { flex: 1; min-height: 0; overflow-y: auto; }
+/* Reaches over the sidebar's padding, so its scrollbar (10px, room always kept) is at the edge and the rows stay in line. */
+.side-menu { flex: 1; min-height: 0; margin-right: -0.75rem; padding-right: calc(0.75rem - 10px); overflow-y: auto; scrollbar-gutter: stable; }
 .inner { position: relative; }
 .layer { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
 nav { display: flex; flex-direction: column; gap: 1px; }
@@ -602,7 +603,7 @@ section.main { position: relative; flex: 1; min-width: 0; min-height: 0; display
   .menu-label { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; }
   .side-body { display: none; flex-basis: 100%; }
   .side-body.open { display: flex; flex-direction: column; gap: 0.75rem; max-height: 70vh; overflow-y: auto; }
-  .side-menu { flex: none; overflow: visible; }
+  .side-menu { flex: none; margin-right: 0; padding-right: 0; overflow: visible; scrollbar-gutter: auto; }
   .toolbar { --pad-x: 0.5rem; --pad-y: 0.5rem; }
   .title { flex-basis: 100%; }
 }
