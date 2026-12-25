@@ -336,7 +336,8 @@ const compare = () => router.replace({ query: { ...route.query, cmp: actionItems
 const COLS_KEY = 'assetviewer.cols'
 // To start with, as many as make cards about this wide beside the sidebar and the details panel.
 const CARD = 180
-const beside = window.innerWidth > 1100 ? 244 + 332 : window.innerWidth > 768 ? 244 : 0
+// The panel's width is --av-panel in style.css.
+const beside = window.innerWidth > 1100 ? 244 + Math.min(498, Math.max(332, window.innerWidth * 0.346)) : window.innerWidth > 768 ? 244 : 0
 const cols = ref(Math.min(12, Math.max(2, Math.round((window.innerWidth - beside) / CARD))))
 try {
   const saved = Number(localStorage.getItem(COLS_KEY))
@@ -567,7 +568,7 @@ async function wearAll() {
 /* Only a wrapper for the phone layout; on a desktop its children are the sidebar's own rows. */
 .side-body { display: contents; }
 .menu-toggle { display: none; }
-.side-menu { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+.side-menu { flex: 1; min-height: 0; overflow-y: auto; }
 .inner { position: relative; }
 .layer { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
 nav { display: flex; flex-direction: column; gap: 1px; }
@@ -593,7 +594,7 @@ button.heading { cursor: pointer; }
 /* Header, items and selection bar in one column; the details panel beside all three (see CosmeticGrid). */
 section.main { position: relative; flex: 1; min-width: 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr) auto; }
 /* The panel's place is there before the panel is, or the cards would jump. (As wide as useWide() says.) */
-@media (min-width: 1101px) { section.main.items { grid-template-columns: minmax(0, 1fr) 332px; } }
+@media (min-width: 1101px) { section.main.items { grid-template-columns: minmax(0, 1fr) var(--av-panel); } }
 .center { grid-area: 1 / 1 / -1 / -1; display: grid; place-items: center; }
 .m { grid-column: 1 / -1; margin: 1rem; }
 .toolbar { grid-column: 1; grid-row: 1; --pad-x: 1rem; --pad-y: 0.7rem; padding: var(--pad-y) var(--pad-x); border-bottom: 1px solid var(--av-border); }
