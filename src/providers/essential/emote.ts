@@ -79,6 +79,23 @@ const STAND_IN: Record<string, string> = { cape: 'body' }
 
 const TICKS = 20
 
+/** Animations played one after another: their total length (s), and which one plays (and how far in) at a time. */
+export function sequencer(seq: string[], lengthOf: (name: string) => number) {
+  const lengths = seq.map((n) => lengthOf(n) || 1)
+  return {
+    lengths,
+    total: lengths.reduce((a, b) => a + b, 0) || 1,
+    at(t: number): [string, number] {
+      let rest = t
+      for (let i = 0; i < seq.length; i++) {
+        if (rest < lengths[i]! || i === seq.length - 1) return [seq[i]!, Math.min(rest, lengths[i]!)]
+        rest -= lengths[i]!
+      }
+      return [seq[0] ?? '', 0]
+    },
+  }
+}
+
 export async function buildEmote(src: EmoteSources, outfit?: EmoteOutfit): Promise<LoadedModel> {
   const plain = await skinBitmap()
   // Skin pixels under worn cosmetics are hidden (their skin masks).
@@ -142,16 +159,7 @@ export async function buildEmote(src: EmoteSources, outfit?: EmoteOutfit): Promi
   const anim = normalizeAnims(src.anim)
   const seq = emoteSequence(src.anim).map((n) => n.split('.').pop()!).filter((n) => n in anim.animations)
   const player2 = new AnimationPlayer(skel, anim, new Map(), seq)
-  const lengths = seq.map((n) => player2.lengthOf(n) || 1)
-  const total = lengths.reduce((a, b) => a + b, 0) || 1
-  const at = (t: number): [string, number] => {
-    let rest = t
-    for (let i = 0; i < seq.length; i++) {
-      if (rest < lengths[i]! || i === seq.length - 1) return [seq[i]!, Math.min(rest, lengths[i]!)]
-      rest -= lengths[i]!
-    }
-    return [seq[0] ?? '', 0]
-  }
+  const { lengths, total, at } = sequencer(seq, (n) => player2.lengthOf(n))
   // Particles and sounds follow the same clock (in timeline ms).
   const cues = particleCues(src.anim, emoteSequence(src.anim))
   const effects = cues.length ? new EffectPlayer(cues.map((c) => ({ ...c, length: total, time: offsetOf(c.anim) + c.time })), src.effects, rig.locators ?? new Map(), object) : undefined

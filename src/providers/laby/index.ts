@@ -10,10 +10,11 @@ import { transparentPixel } from '../../three/glow'
 import type { Scheme } from '../../three/particles'
 import { singleFrame, stackedFrames, type FrameLayout } from '../../three/rig'
 import { lunarHashOf } from '../lunar'
+import { buildPlayerEmote, loadWorn, type PlayerPart } from '../playerEmote'
 import { dressPlayer } from '../lunar/dress'
 import { simpleProvider } from '../simple'
 import type { DownloadFile, LoadedModel } from '../types'
-import { attachPoint, boneHidden, bonePaint, buildLabyCatalog, COSMETICS_INDEX, cosmeticUrl, LABY_CATEGORIES, labyStates, textureUrl, type LabyCosmetic, type LabyEntry, type LabyOptions } from './catalog'
+import { attachPoint, boneHidden, bonePaint, buildLabyCatalog, COSMETICS_INDEX, cosmeticUrl, EMOTES_INDEX, emoteUrl, LABY_CATEGORIES, labyEmoteSequence, labyStates, textureUrl, type LabyCosmetic, type LabyEmote, type LabyEntry, type LabyOptions } from './catalog'
 
 /** Used by most animated textures: the index only names a pace that differs. */
 const FRAME_MS = 50
@@ -134,13 +135,52 @@ async function cosmeticModel(e: LabyEntry, { raw, slim }: { raw: boolean; slim: 
   return Object.defineProperties({}, { ...Object.getOwnPropertyDescriptors(await withEffects(await build(o.right, false), c, o, anim, raw)), files: { value: files, enumerable: true } }) as LoadedModel
 }
 
+/** LabyMod's names for the player's parts; `body` moves the whole player around the middle of the torso. */
+const EMOTE_PARTS: Record<PlayerPart, string> = { head: 'head', body: 'chest', arm_right: 'right_arm', arm_left: 'left_arm', leg_right: 'right_leg', leg_left: 'left_leg' }
+const WHOLE = { name: 'body', pivot: [0, 17.6, 0] as [number, number, number] }
+/** Props are modelled around the player's neck. */
+const PROPS_Y = 24
+
+async function emoteModel(e: LabyEmote, wear?: (slim: boolean) => Promise<LoadedModel[]>): Promise<LoadedModel> {
+  const [anim, geo, png, model] = await Promise.all([
+    json<AnimFile>(emoteUrl(e, 'animation.json')),
+    // A few drafts list props that were never uploaded; the player's own moves are worth showing without them.
+    e.props ? json<GeoFile>(emoteUrl(e, 'geo.json')).catch(() => undefined) : undefined,
+    e.props ? getPlainBuffer(emoteUrl(e, 'texture.png')).catch(() => undefined) : undefined,
+    e.playerModel ? json<GeoFile>(emoteUrl(e, 'model_steve.json')).catch(() => undefined) : undefined,
+  ])
+  if (!anim.animations) throw new Error(`${e.name} is in an old format that Laby Client itself no longer plays`)
+  const texture = png && (await image(png))
+  const chest = model?.['minecraft:geometry']?.[0]?.bones?.find((b) => b.name === EMOTE_PARTS.head)?.parent === EMOTE_PARTS.body
+  return buildPlayerEmote(
+    {
+      anim,
+      sequence: labyEmoteSequence(anim),
+      names: EMOTE_PARTS,
+      whole: WHOLE,
+      parents: chest ? { head: 'body' } : undefined,
+      props: geo && texture && { geo, texture, layout: ratioFrames(texture, e.textureRatio, e.textureAnimationDelay || FRAME_MS), y: PROPS_Y, paint: (name) => bonePaint(name, []) },
+      files: wear ? [] : await emoteSources(e),
+    },
+    wear,
+  )
+}
+
+const emoteSources = (e: LabyEmote) =>
+  download(['animation.json', ...(e.props ? ['geo.json', 'texture.png'] : []), ...(e.playerModel ? ['model_steve.json', 'model_alex.json'] : [])].map((f) => [f, getPlainBuffer(emoteUrl(e, f))]))
+
 async function sources(e: LabyEntry): Promise<DownloadFile[]> {
+  if (e.emote) return emoteSources(e.emote)
   const c = e.cosmetic!
-  const wanted: [string, Promise<ArrayBuffer | undefined>][] = [
+  return download([
     ['geo.json', getPlainBuffer(cosmeticUrl(c, 'geo.json'))],
     ['animation.json', getPlainBuffer(cosmeticUrl(c, 'animation.json'))],
     ['texture.png', textureBytes(c, e.options)],
-  ]
+  ])
+}
+
+/** The files that exist; the others are left out. */
+async function download(wanted: [string, Promise<ArrayBuffer | undefined>][]): Promise<DownloadFile[]> {
   const got = await Promise.all(wanted.map(async ([name, p]) => ({ name, data: await p.catch(() => undefined) })))
   return got.flatMap(({ name, data }) => (data ? [{ name, data: new Uint8Array(data) }] : []))
 }
@@ -156,16 +196,18 @@ export const labyProvider = simpleProvider<LabyEntry>({
     ['attachedTo', 'Attached to', 'multi'],
     ['animatedTexture', 'Animated texture', 'bool'],
     ['recolorable', 'Recolorable', 'bool'],
+    ['props', 'Has props', 'bool'],
     ['draft', 'Draft', 'bool'],
     ['id', 'ID', 'number'],
   ],
   async load() {
-    return buildLabyCatalog(JSON.parse(text.decode(await getFreshBuffer(COSMETICS_INDEX))), {})
+    const [cosmetics, emotes] = await Promise.all([COSMETICS_INDEX, EMOTES_INDEX].map(async (url) => JSON.parse(text.decode(await getFreshBuffer(url)))))
+    return buildLabyCatalog(cosmetics, emotes)
   },
   image: async (e) => {
     throw new Error(`${e.item.name} has no picture`)
   },
-  model: cosmeticModel,
+  model: (e, o) => (e.emote ? emoteModel(e.emote) : cosmeticModel(e, o)),
   sources,
   estimate: () => 20_000,
   info: (e) => ({
@@ -176,7 +218,9 @@ export const labyProvider = simpleProvider<LabyEntry>({
     'Default colors': e.options.colors.map((c) => `#${c}`).join(', '),
     Draft: e.item.fields.draft ? 'Yes' : undefined,
   }),
-  async dress(worn) {
+  emoteCategory: 'emotes',
+  async dress(worn, emote) {
+    if (emote?.emote) return emoteModel(emote.emote, (slim) => loadWorn(worn, (e) => cosmeticModel(e, { raw: true, slim })))
     const hashOf = await lunarHashOf()
     return dressPlayer(worn.map((e) => ({ kind: 'bedrock', item: e.item, e })), undefined, undefined, hashOf, (w, slim) => cosmeticModel(w.e, { raw: true, slim }))
   },

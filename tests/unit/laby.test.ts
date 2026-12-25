@@ -1,7 +1,7 @@
 import { Box3, Mesh, Vector3, type MeshLambertMaterial, type Object3D } from 'three'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { labyProvider as lp, ratioFrames } from '../../src/providers/laby'
-import { attachPoint, boneHidden, bonePaint, buildLabyCatalog, categoryOf, COSMETICS_INDEX, defaultOptions, labyStates, triggersOf, type LabyCosmetic } from '../../src/providers/laby/catalog'
+import { attachPoint, boneHidden, bonePaint, buildLabyCatalog, categoryOf, COSMETICS_INDEX, defaultOptions, EMOTES_INDEX, labyEmoteSequence, labyStates, triggersOf, type LabyCosmetic } from '../../src/providers/laby/catalog'
 import { png } from '../fixtures/images'
 import { LUNAR_FULL } from '../fixtures/lunar'
 import { installBitmapStubs } from '../helpers/bitmaps'
@@ -60,6 +60,23 @@ FILES[`${ASSETS}cosmetics/4/particles/splash.particle.json`] = scheme('splash', 
 FILES[`${ASSETS}cosmetics/4/particles/textures/spark.png`] = png(16, 16)
 put(5, geo([{ name: 'pet', cubes: [cube([-2, 0, -2], [4, 4, 4])] }]), NO_ANIM, png(16, 48))
 put(6, geo([{ name: 'mini', cubes: [cube([0, 0, 0], [4, 4, 4])] }]), NO_ANIM)
+
+const emoteFile = (id: number, file: string, data: object | Uint8Array) => (FILES[`https://laby.net/api/v3/items/legacy-assets/neo/emotes/${id}/${file}`] = data)
+FILES[EMOTES_INDEX] = { emotes: {
+  1: { id: 1, name: 'Ride', props: true, textureRatio: { width: 1, height: 1 }, textureAnimationDelay: 100 },
+  2: { id: 2, name: 'Old one' },
+  3: { id: 3, name: 'Nod', props: true, playerModel: true },
+} }
+emoteFile(1, 'animation.json', { animations: {
+  start: { animation_length: 1, bones: { body: { position: [0, 16, 0] }, right_arm: { rotation: [-90, 0, 0] }, seat: { position: [0, -8, 0] } } },
+  sit: { anim_time_update: '-t IDLE -q true', loop: true, animation_length: 3, bones: { head: { rotation: [0, 45, 0] } } },
+  run: { anim_time_update: '-t MOVING', animation_length: 1, bones: {} },
+} })
+emoteFile(1, 'geo.json', geo([{ name: 'seat', cubes: [cube([-2, -20, -2], [4, 4, 4])] }]))
+emoteFile(1, 'texture.png', png(16, 48))
+emoteFile(2, 'animation.json', { timeout: 100, keyframes: [] })
+emoteFile(3, 'animation.json', { animations: { nod: { animation_length: 1, bones: { chest: { rotation: [90, 0, 0] } } } } })
+emoteFile(3, 'model_steve.json', geo([{ name: 'body' }, { name: 'chest', parent: 'body' }, { name: 'head', parent: 'chest' }]))
 
 const item = (id: string) => lp.itemById!(id)!
 const up = (o: Object3D | null): string[] => (o ? [o.name, ...up(o.parent)] : [])
@@ -192,5 +209,62 @@ describe('Laby models', () => {
   it('offers its files, without the ones it doesn\'t have', async () => {
     expect((await lp.sourceFiles!(item('c4'))).map((f) => f.name)).toEqual(['geo.json', 'animation.json'])
     expect((await lp.sourceFiles!(item('c1'))).map((f) => f.name)).toEqual(['geo.json', 'animation.json', 'texture.png'])
+  })
+})
+
+describe('Laby emotes', () => {
+  /** Centre of what a bone draws, in px above the feet: fitting is undone. */
+  const centre = (m: { object: Object3D }, name: string) => {
+    m.object.updateMatrixWorld(true)
+    const rig = m.object.children[0]!
+    const at = new Box3().setFromObject(named(m.object, name)[0]!).getCenter(new Vector3())
+    return rig.worldToLocal(at).multiplyScalar(16)
+  }
+
+  it('plays the start, then what a standing player does', () => {
+    expect(labyEmoteSequence({ animations: { a: {}, b: { anim_time_update: '-t idle' } as never, c: { anim_time_update: '-t MOVING' } as never } })).toEqual(['a', 'b'])
+    // a start that loops never gets to the next one
+    expect(labyEmoteSequence({ animations: { a: { loop: true }, b: { anim_time_update: '-t IDLE' } as never } })).toEqual(['a'])
+    expect(labyEmoteSequence({ animations: { c: { anim_time_update: '-t MOVING' } as never } })).toEqual(['c'])
+    expect(labyEmoteSequence({ animations: {} })).toEqual([])
+  })
+  it('lists them as emotes, not as something to wear', () => {
+    expect(lp.items('emotes').map((e) => e.name)).toEqual(['Nod', 'Old one', 'Ride'])
+    expect(lp.emoteCategory).toBe('emotes')
+  })
+  it('moves the whole player with `body`, and the props on their own', async () => {
+    const m = await lp.loadModel(item('e1'))
+    expect(m.timeline!.duration).toBe(4)
+    m.timeline!.seek(0.5)
+    // the torso's middle is 18 px up, lifted by 16
+    expect(centre(m, 'chest').y).toBeCloseTo(34, 1)
+    // the seat is drawn around the neck (24 px), at -18, and lowered by 8: not lifted with the player
+    expect(centre(m, 'seat').y).toBeCloseTo(-2, 1)
+    m.timeline!.seek(2)
+    expect(centre(m, 'chest').y).toBeCloseTo(18, 1)
+    expect(named(m.object, 'head')[0]!.rotation.y).not.toBe(0)
+    expect(m.files.map((f) => f.name)).toEqual(['animation.json', 'geo.json', 'texture.png'])
+    m.dispose()
+  })
+  it('hangs the head from the chest when its player model does, and does without missing props', async () => {
+    const m = await lp.loadModel(item('e3'))
+    expect(up(named(m.object, 'head')[0]!)).toContain('chest')
+    m.dispose()
+    const flat = await lp.loadModel(item('e1'))
+    expect(up(named(flat.object, 'head')[0]!)).not.toContain('chest')
+    flat.dispose()
+  })
+  it("says so when an emote is in the format the client gave up on", async () => {
+    await expect(lp.loadModel(item('e2'))).rejects.toThrow('old format')
+  })
+  it('poses a dressed player: the hat is on the head, each glove on its arm', async () => {
+    const m = await lp.dressPlayer!([item('c1'), item('c3')], item('e1'))
+    expect(up(named(m.object, 'anchor_head')[0]!)).toContain('head')
+    expect(up(named(m.object, 'anchor_rightarm')[0]!)).toContain('right_arm')
+    m.timeline!.seek(0.5)
+    // the hat's rim is 9 px above its origin at the neck
+    expect(centre(m, 'base').y).toBeCloseTo(24 + 9 + 16, 0)
+    m.tick(100)
+    m.dispose()
   })
 })

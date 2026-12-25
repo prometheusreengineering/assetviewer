@@ -10,6 +10,7 @@ import { buildRig, finish } from '../../three/rig'
 import { simpleProvider, urlCache } from '../simple'
 import type { DownloadFile, LoadedModel } from '../types'
 import { lunarHashOf } from '../lunar'
+import { buildPlayerEmote, loadWorn, type PlayerPart } from '../playerEmote'
 import { dressPlayer } from '../lunar/dress'
 import { buildPolyCatalog, INDEX_URL, POLY_CATEGORIES, type PolyEntry, type PolyFile, type PolyVariant } from './catalog'
 
@@ -153,6 +154,30 @@ async function loadVariant(e: PolyEntry, v: PolyVariant, o: { raw: boolean; slim
   return withGlow(m, find(files, isGlow)?.[1])
 }
 
+/** PolyPlus poses each vanilla part on its own; a head's or an arm's props hang from the bone of its name. */
+const EMOTE_PARTS: Record<PlayerPart, string> = { head: 'head', body: 'body', arm_right: 'rightArm', arm_left: 'leftArm', leg_right: 'rightLeg', leg_left: 'leftLeg' }
+
+async function emoteModel(e: PolyEntry, wear?: (slim: boolean) => Promise<LoadedModel[]>): Promise<LoadedModel> {
+  const files = await loadBundle(e.variants[0]!.wide)
+  const found = find(files, isAnim)
+  if (!found) throw new Error(`${e.item.name} has no animation this viewer can read`)
+  const anim = json<AnimFile>(found[1])
+  const geoFile = find(files, (n) => n.endsWith('.geo.json'))
+  const png = find(files, (n) => n.endsWith('.png') && !isGlow(n))
+  const geo = geoFile && json<GeoFile>(geoFile[1])
+  const texture = geo && png && (await bitmap(png[1]))
+  return buildPlayerEmote(
+    {
+      anim,
+      sequence: Object.keys(anim.animations ?? {}).slice(0, 1),
+      names: EMOTE_PARTS,
+      props: geo && texture && { geo, texture, layout: stackOf(texture, geo, SHEET_MS), y: 0, follow: true, paint: glowOf },
+      files: wear ? [] : await sources(e),
+    },
+    wear,
+  )
+}
+
 /** The item with its variants: choosing one swaps the whole model, as variants can differ in shape. */
 async function model(e: PolyEntry, o: { raw: boolean; slim: boolean }): Promise<LoadedModel> {
   let current = await loadVariant(e, e.variants[0]!, o)
@@ -216,15 +241,16 @@ export const polyplusProvider = simpleProvider<PolyEntry>({
     ['variantNames', 'Variant names', 'text'],
   ],
   async load() {
-    const { entries, files } = buildPolyCatalog(JSON.parse(text.decode(await getFreshBuffer(INDEX_URL))))
-    return { entries: entries.filter((e) => e.type !== 'emote'), files }
+    return buildPolyCatalog(JSON.parse(text.decode(await getFreshBuffer(INDEX_URL))))
   },
   image: (e) => covers.get(e.variants[0]!.cover!),
-  model,
+  model: (e, o) => (e.type === 'emote' ? emoteModel(e) : model(e, o)),
   sources,
   estimate: (e) => e.variants.length * 4_000,
   info: (e) => ({ Variants: e.variants.length > 1 ? String(e.variants.length) : undefined, Slot: e.variants[0]!.wide.slot.replace(/_/g, ' ') }),
-  async dress(worn) {
+  emoteCategory: 'emote',
+  async dress(worn, emote) {
+    if (emote?.type === 'emote') return emoteModel(emote, (slim) => loadWorn(worn, (e) => model(e, { raw: true, slim })))
     const hashOf = await lunarHashOf()
     return dressPlayer(worn.map((e) => ({ kind: 'bedrock', item: e.item, e })), undefined, undefined, hashOf, (w, slim) => model(w.e, { raw: true, slim }))
   },

@@ -3,7 +3,7 @@ import { Mesh, MeshLambertMaterial } from 'three'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { AnimationPlayer, type AnimFile } from '../../../src/three/animation/bedrockAnim'
 import { buildGeoRig, type GeoFile } from '../../../src/three/geoModel'
-import { buildLabyCatalog, COSMETICS_INDEX, cosmeticUrl, EMOTES_INDEX, LABY_CATEGORIES, labyStates, textureUrl, type LabyEntry } from '../../../src/providers/laby/catalog'
+import { buildLabyCatalog, COSMETICS_INDEX, cosmeticUrl, EMOTES_INDEX, emoteUrl, LABY_CATEGORIES, labyEmoteSequence, labyStates, textureUrl, type LabyEntry } from '../../../src/providers/laby/catalog'
 import { pool, retry } from '../../helpers/live'
 
 let entries: LabyEntry[]
@@ -50,5 +50,22 @@ describe('live Laby Client catalog', () => {
       if (!tex.ok && !e.options.skin && !c.particles?.length) bad.push(`${c.name}: no texture`)
     })
     expect(bad).toEqual([])
+  }, 120_000)
+  it('most emotes of a sample have an animation for the player', async () => {
+    const emotes = entries.filter((e) => e.emote && !e.item.fields.draft)
+    const sample = emotes.filter((_, i) => i % Math.ceil(emotes.length / 60) === 0)
+    let old = 0
+    const bad: string[] = []
+    await pool(sample, 8, async ({ emote: e }) => {
+      const anim = (await (await get(emoteUrl(e!, 'animation.json'))).json()) as AnimFile
+      if (!anim.animations) return void old++
+      if (!labyEmoteSequence(anim).length) bad.push(`${e!.name}: nothing to play`)
+      if (!e!.props) return
+      const [geo, tex] = await Promise.all(['geo.json', 'texture.png'].map((f) => get(emoteUrl(e!, f))))
+      if (!geo!.ok || !tex!.ok) bad.push(`${e!.name}: props missing`)
+      else buildGeoRig((await geo!.json()) as GeoFile, new MeshLambertMaterial(), true)
+    })
+    expect(bad).toEqual([])
+    expect(old).toBeLessThan(sample.length / 3)
   }, 120_000)
 })

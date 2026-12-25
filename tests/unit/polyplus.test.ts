@@ -1,5 +1,5 @@
 import { strToU8, zipSync } from 'fflate'
-import { Box3, Mesh, type MeshLambertMaterial, type Object3D } from 'three'
+import { Box3, Mesh, Vector3, type MeshLambertMaterial, type Object3D } from 'three'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { glowOf, polyplusProvider as pp, readBundle } from '../../src/providers/polyplus'
 import { buildPolyCatalog } from '../../src/providers/polyplus/catalog'
@@ -22,6 +22,12 @@ const FILES = {
   [`${CDN}boots.zip`]: bundle({ 'boots.geo.json': geo([{ name: 'l', cubes: [cube([0.1, 0, -2], [4, 4, 4])] }, { name: 'r', cubes: [cube([-4.1, 0, -2], [4, 4, 4])] }]), 'boots.png': png(16, 16) }),
   [`${CDN}wings.zip`]: bundle({ 'w.geo.json': geo([{ name: 'wing', cubes: [{ origin: [0, 16, 2], size: [32, 16, 0], uv: { north: { uv: [0, 0], uv_size: [32, 16] } } }] }], 128, 128), 'w.png': png(32, 64) }),
   [`${CDN}cape.png`]: png(64, 32),
+  [`${CDN}cry.zip`]: bundle({
+    'cry.animation.json': { animations: { cry: { animation_length: 2, bones: { head: { position: [0, 4, 0] }, body: { rotation: [90, 0, 0] }, tears: { position: [0, -2, 0] } } } } },
+    'cry.geo.json': geo([{ name: 'head', pivot: [0, 31, 0] }, { name: 'tears', parent: 'head', pivot: [0, 26, -4], cubes: [cube([-1, 25, -5], [2, 2, 0])] }]),
+    'cry.png': png(16, 16),
+  }),
+  [`${CDN}still.zip`]: bundle({ 'readme.txt': strToU8('x') }),
 }
 const v = (id: number, name: string, file: string, extra = {}) => ({ id, name, url: CDN + file, cover_url: `${CDN}cover${id}.png`, hash: 'f'.repeat(64), allowed_slots: ['hat'], ...extra })
 const API = {
@@ -32,6 +38,8 @@ const API = {
     { id: 4, type: 'wings', name: 'Small Sheet Wings', variants: [v(40, 'Wings', 'wings.zip', { allowed_slots: ['wings'] })] },
     { id: 5, type: 'gadget', name: 'New Kind', variants: [v(50, 'x', 'gone.zip')] },
     { id: 6, type: 'hat', name: 'Nothing in it', variants: [] },
+    { id: 7, type: 'emote', name: 'Cry', variants: [v(70, 'Cry', 'cry.zip')] },
+    { id: 8, type: 'emote', name: 'Still', variants: [v(80, 'Still', 'still.zip')] },
   ],
 }
 const meshes = (o: Object3D) => {
@@ -52,8 +60,8 @@ afterAll(() => vi.unstubAllGlobals())
 describe('PolyPlus catalog', () => {
   it('is one item per group, with slim and wide files as one variant', () => {
     const { entries, files } = buildPolyCatalog(API as never)
-    expect(entries.map((e) => e.item.name)).toEqual(['A Cape', 'New Kind', 'Small Sheet Wings', 'Test Boots', 'Test Hat'])
-    expect(files).toBe(8)
+    expect(entries.map((e) => e.item.name)).toEqual(['A Cape', 'Cry', 'New Kind', 'Small Sheet Wings', 'Still', 'Test Boots', 'Test Hat'])
+    expect(files).toBe(10)
     const hat = entries.at(-1)!
     // two variants of one name are told apart
     expect(hat.variants.map((x) => x.name)).toEqual(['Blue', 'Red', 'Red (2)'])
@@ -61,7 +69,7 @@ describe('PolyPlus catalog', () => {
   })
   it('puts unknown types under Other', () => {
     expect(item('5').category).toBe('other')
-    expect(pp.categories().map((c) => c.id)).toEqual(['everything', 'hat', 'cape', 'wings', 'boots', 'other', 'outfit'])
+    expect(pp.categories().map((c) => c.id)).toEqual(['everything', 'hat', 'cape', 'wings', 'boots', 'emote', 'other', 'outfit'])
   })
   it('an empty answer is an empty catalog', () => expect(buildPolyCatalog({}).entries).toEqual([]))
 })
@@ -124,5 +132,36 @@ describe('PolyPlus models', () => {
   })
   it('says so when a file is gone', async () => {
     await expect(pp.loadModel(item('5'))).rejects.toThrow('404')
+  })
+})
+
+describe('PolyPlus emotes', () => {
+  const find = (o: Object3D, name: string) => o.getObjectByName(name)!
+  const up = (o: Object3D | null): string[] => (o ? [o.name, ...up(o.parent)] : [])
+  const height = (m: { object: Object3D }, o: Object3D) => {
+    m.object.updateMatrixWorld(true)
+    return m.object.children[0]!.worldToLocal(new Box3().setFromObject(o).getCenter(new Vector3())).y * 16
+  }
+
+  it('moves each part on its own; props ride on the head once, not twice', async () => {
+    const m = await pp.loadModel(item('7'))
+    expect(m.timeline!.duration).toBe(2)
+    m.timeline!.seek(1)
+    // the body tips over, the head only rises
+    expect(height(m, find(m.object, 'head'))).toBeCloseTo(32, 0)
+    expect(up(find(m.object, 'tears'))).toContain('head')
+    expect(height(m, find(m.object, 'tears'))).toBeCloseTo(26 + 4 - 2, 1)
+    expect(m.files).toHaveLength(3)
+    m.dispose()
+  })
+  it('poses a dressed player', async () => {
+    expect(pp.emoteCategory).toBe('emote')
+    const m = await pp.dressPlayer!([item('1'), item('3')], item('7'))
+    expect(up(find(m.object, 'brim'))).toContain('head')
+    expect(up(find(m.object, 'bipedBody'))).toContain('body')
+    m.dispose()
+  })
+  it('explains a bundle without an animation', async () => {
+    await expect(pp.loadModel(item('8'))).rejects.toThrow('no animation')
   })
 })

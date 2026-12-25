@@ -38,6 +38,8 @@ export interface LabyEmote {
   props?: boolean
   textureRatio?: { width: string | number; height: string | number }
   textureAnimationDelay?: number
+  /** Animated on a player model of its own, whose parts may hang from each other. */
+  playerModel?: boolean
 }
 
 /** A cosmetic's options as the client would fill them in for someone who changed nothing. */
@@ -134,6 +136,16 @@ export function labyStates(file: AnimFile): { file: AnimFile; preferred: string[
     animations[name] = x.a
   }
   return { file: { ...file, animations }, preferred: ['idle', REST] }
+}
+
+/** What an emote plays for a standing player: the animation without a trigger, then the one for standing still. */
+export function labyEmoteSequence(file: AnimFile): string[] {
+  const all = Object.entries(file.animations ?? {}).map(([name, a]) => ({ name, a, ...triggersOf((a as { anim_time_update?: unknown }).anim_time_update) }))
+  const start = all.find((x) => !x.on.length)
+  const idle = all.find((x) => x.on.includes('IDLE') && x.sneaking !== true)
+  if (start && (start.a.loop === true || start.a.loop === 'true')) return [start.name]
+  const seq = [start, idle].filter((x) => !!x).map((x) => x.name)
+  return seq.length ? seq : all.slice(0, 1).map((x) => x.name)
 }
 
 /** Where a cosmetic's origin sits on the player (file px, y up): the pivot of the part it is attached to. */
