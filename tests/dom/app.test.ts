@@ -82,6 +82,16 @@ describe('app shell', () => {
     expect(router.currentRoute.value.path).toBe('/lunar/everything')
   })
 
+  it('links from when addresses came after a # lead to the same page', async () => {
+    const { router } = await open('/#/lunar/cloak?q=blue')
+    expect(router.currentRoute.value.fullPath).toBe('/lunar/cloak?q=blue')
+    expect(cards()).toEqual(['Blue Cloak'])
+    expect($<HTMLLinkElement>('link[rel=canonical]')!.href).toBe('https://assetviewer.prometheusreengineer.ing/lunar/cloak')
+    // also pasted into a tab that is open already, and never to another site
+    await router.push('/lunar/hat#//evil.example/x')
+    expect(router.currentRoute.value.path).toBe('/')
+  })
+
   it('links to the old home page of a provider go to the home page', async () => {
     const { router } = await open('/dawn/home')
     expect(router.currentRoute.value.path).toBe('/')

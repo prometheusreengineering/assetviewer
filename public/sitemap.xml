@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Hash routing: every page lives under the one root URL. -->
+<!-- The home page and each provider with a public catalog; their categories are linked from there. -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url>
-    <loc>https://assetviewer.prometheusreengineer.ing/</loc>
-    <lastmod>2026-10-15</lastmod>
-    <changefreq>weekly</changefreq>
-  </url>
+  <url><loc>https://assetviewer.prometheusreengineer.ing/</loc></url>
+  <url><loc>https://assetviewer.prometheusreengineer.ing/all/everything</loc></url>
+  <url><loc>https://assetviewer.prometheusreengineer.ing/lunar/everything</loc></url>
+  <url><loc>https://assetviewer.prometheusreengineer.ing/dawn/everything</loc></url>
+  <url><loc>https://assetviewer.prometheusreengineer.ing/polyplus/everything</loc></url>
+  <url><loc>https://assetviewer.prometheusreengineer.ing/laby/everything</loc></url>
 </urlset>

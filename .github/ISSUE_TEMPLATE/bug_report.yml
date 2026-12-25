@@ -26,7 +26,7 @@ body:
     attributes:
       label: Link
       description: The viewer's URL on the page or cosmetic it happens on.
-      placeholder: https://assetviewer.prometheusreengineer.ing/#/lunar/cloak?item=...
+      placeholder: https://assetviewer.prometheusreengineer.ing/lunar/cloak?item=...
   - type: input
     id: browser
     attributes:

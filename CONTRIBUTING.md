@@ -63,7 +63,7 @@ ran.
 
 The site is a Cloudflare Worker with static assets, at
 [assetviewer.prometheusreengineer.ing](https://assetviewer.prometheusreengineer.ing). The Worker only serves `dist/`
-and proxies `/dawn/*` to Dawn Client's asset CDN and `/polyplus/cosmetics` to the PolyPlus catalog (they send no CORS
+and proxies `/dawn/game/*` and `/dawn/assets_index.json` to Dawn Client's asset CDN and `/polyplus/cosmetics` to the PolyPlus catalog (they send no CORS
 headers); `npm run dev` does the same through the
 Vite dev server.
 

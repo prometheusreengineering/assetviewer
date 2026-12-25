@@ -22,6 +22,7 @@ import { useOutfit } from '../outfit'
 import { skinName } from '../skin'
 import { applyView, decodeRules, decodeSorts, encodeRules, encodeSorts, mergeFields, type Rule, type SortKey } from '../filtering'
 import { lazy, saveData, whenIdle } from '../lazy'
+import { describePage } from '../pageMeta'
 import { needProvider, providers } from '../providers'
 import { PROVIDERS } from '../providers/meta'
 import { COLLECTION_PREFIX, FAV, useCollections } from '../collections'
@@ -94,9 +95,10 @@ watchEffect(() => {
   const c = props.category
   const label = !c ? '' : c === 'outfit' ? 'Outfit' : collection.value?.name ?? categories.value.find((x) => x.id === c)?.label ?? ''
   const name = provider.value.name
-  document.title = label ? `${label} · ${name} · Asset Viewer` : provider.value.available ? `Asset Viewer – ${name} cosmetics viewer` : `${name} · Asset Viewer`
-  // Rendering crawlers read the description per page too.
-  document.querySelector('meta[name="description"]')?.setAttribute('content', `${label ? `${label}: browse` : 'Browse'}, preview in 3D, try on and download ${name} cosmetics. Unofficial Minecraft cosmetics viewer.`)
+  describePage(`/${props.provider}/${c ?? 'everything'}`, {
+    title: label ? `${label} · ${name} · Asset Viewer` : `${name} · Asset Viewer`,
+    description: `${label ? `${label}: browse` : 'Browse'}, preview in 3D, try on and download ${name} cosmetics. Unofficial Minecraft cosmetics viewer.`,
+  })
 })
 
 const search = ref('')

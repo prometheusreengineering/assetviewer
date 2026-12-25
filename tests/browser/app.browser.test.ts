@@ -18,7 +18,7 @@ beforeAll(async () => {
   host.id = 'app'
   Object.assign(host.style, { height: '800px', display: 'flex', flexDirection: 'column' })
   document.body.append(host)
-  location.hash = '#/lunar/cloak'
+  await router.push('/lunar/cloak')
   app = createApp(App)
     .use(PrimeVue, { theme: { preset: Aura, options: { darkModeSelector: '.app-dark' } } })
     .use(router)
@@ -42,7 +42,7 @@ describe('app in the browser', () => {
     input.value = 'zzzz-not-a-cloak'
     input.dispatchEvent(new Event('input'))
     await expect.poll(() => $$('.card').length).toBe(0)
-    await expect.poll(() => location.hash).toContain('q=zzzz-not-a-cloak')
+    await expect.poll(() => location.search).toContain('q=zzzz-not-a-cloak')
     input.value = ''
     input.dispatchEvent(new Event('input'))
     await expect.poll(() => $$('.card').length).toBe(before)
@@ -51,7 +51,7 @@ describe('app in the browser', () => {
   it('opening a card shows the 3D preview with a WebGL canvas', async () => {
     $$('.card')[0]!.click()
     await expect.poll(() => $('.details .canvas canvas'), { timeout: 60_000 }).toBeTruthy()
-    await expect.poll(() => location.hash).toContain('item=')
+    await expect.poll(() => location.search).toContain('item=')
     $('.expand')!.click()
     await expect.poll(() => $('.details')!.classList.contains('expanded')).toBe(true)
     $('.expand')!.click()
@@ -69,6 +69,6 @@ describe('app in the browser', () => {
   it('navigates to the home page from the sidebar', async () => {
     $('.home-link')!.click()
     await expect.poll(() => $('.home h1')?.textContent).toContain('cosmetics')
-    await expect.poll(() => location.hash).toBe('#/')
+    await expect.poll(() => location.pathname).toBe('/')
   })
 })
