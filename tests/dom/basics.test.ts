@@ -124,9 +124,10 @@ describe('ProviderSwitch', () => {
 describe('HomeView / ControlsHelp', () => {
   it('home says who it is not affiliated with, where things come from and links the project', async () => {
     const { wrapper } = await mountApp(HomeView, { path: '/essential' })
-    const foot = wrapper.find('.foot').text()
-    expect(foot).toContain('Not affiliated with Lunar Client, Moonsworth, Dawn Client, Essential, ModCore, Polyfrost, LabyMedia or Badlion.')
-    expect(foot).toContain('textures.lunarclientcdn.com, assets.dawn.gg, plus.polyfrost.org and laby.net')
+    const foot = wrapper.find('.owners').text()
+    expect(foot).toContain('not affiliated with or endorsed by Lunar Client, Moonsworth, Dawn Client, Essential, ModCore, Polyfrost, LabyMedia or Badlion.')
+    for (const host of ['textures.lunarclientcdn.com', 'assets.dawn.gg', 'plus.polyfrost.org', 'laby.net']) expect(foot).toContain(`Loaded from ${host}`)
+    expect(wrapper.findAll('.part h2').map((h) => h.text())).toEqual(['Every client. One viewer.', 'Not affiliated.', 'Made by Prometheus.', 'Open source.'])
     expect(wrapper.find('.go').attributes('href')).toBe('/all')
     expect(wrapper.findAll('a').map((a) => a.attributes('href'))).toContain('https://github.com/prometheusreengineering/assetviewer')
     expect(wrapper.findAll('a[target=_blank]').every((a) => a.attributes('rel') === 'noopener')).toBe(true)
