@@ -54,7 +54,7 @@ describe('provider in the browser', () => {
     expect(drawn(m.object)).toBeGreaterThan(0)
   })
 
-  it('plays an emote on the player with the placeholder skin', async () => {
+  it('plays an emote on the player with the skin of Steve', async () => {
     const it = lp.items('emotes')[0]!
     const m = await lp.loadModel(it)
     expect(m.timeline!.duration).toBeGreaterThan(0)

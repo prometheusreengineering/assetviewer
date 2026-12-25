@@ -1,5 +1,6 @@
 import { vi } from 'vitest'
 import { CDN_BASE, LUNAR_INDEXES } from '../../src/config'
+import { png } from '../fixtures/images'
 
 export type FileBody = string | Uint8Array | object
 export interface FakeCdn {
@@ -41,6 +42,8 @@ export function installCdn(files: [string, FileBody][], sizes: Record<string, nu
     requests.push(url)
     const idx = LUNAR_INDEXES.findIndex((id) => url === `${CDN_BASE}/index/${id}`)
     if (idx >= 0) return new Response(lines[idx]!.join('\n'))
+    // Steve, or anyone
+    if (url.startsWith('https://mc-heads.net/skin/')) return new Response(png(64, 64).slice().buffer as ArrayBuffer)
     const m = url.match(/\/file\/([0-9a-f]+)$/)
     const body = m && bodies.get(m[1]!)
     if (!body) return new Response('not found', { status: 404 })

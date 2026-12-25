@@ -312,19 +312,18 @@ describe('skin', () => {
     expect(s.showOnPlayer.value).toBe(false)
     expect(s.playerEmoteId.value).toBeNull()
   })
-  it('no name: a drawn 64x64 placeholder, cached', async () => {
+  it('no name: the base layer of Steve, cached', async () => {
     const canvases = stubCanvas()
-    const create = vi.fn(async (src: { width: number; height: number }) => bitmap(src.width, src.height))
-    vi.stubGlobal('createImageBitmap', create)
-    const fetch = vi.fn()
+    vi.stubGlobal('createImageBitmap', async () => bitmap(64, 64))
+    const fetch = vi.fn(async () => new Response(new Blob(['png'])))
     vi.stubGlobal('fetch', fetch)
     const s = await fresh<Skin>('../../src/skin')
     const a = s.skinBitmap()
     expect(s.skinBitmap('')).toBe(a)
     expect(await a).toEqual({ width: 64, height: 64 })
     expect(canvases[0]).toMatchObject({ w: 64, h: 64 })
-    expect(canvases[0]!.ctx.calls.length).toBeGreaterThan(10)
-    expect(fetch).not.toHaveBeenCalled()
+    expect(canvases[0]!.ctx.calls.filter((c) => c[0] === 'drawImage')).toHaveLength(3)
+    expect(fetch.mock.calls).toEqual([['https://mc-heads.net/skin/MHF_Steve']])
   })
   it('a name loads that skin from mc-heads.net', async () => {
     stubCanvas()
@@ -345,7 +344,7 @@ describe('skin', () => {
     const draws = canvases[0]!.ctx.calls.filter((c) => c[0] === 'drawImage').map((c) => c.slice(2))
     expect(draws).toEqual([[0, 0], [0, 16, 16, 16, 16, 48, 16, 16], [40, 16, 16, 16, 32, 48, 16, 16]])
   })
-  it('a failed lookup falls back to the placeholder and is retried next time', async () => {
+  it('a failed lookup falls back to a drawn skin and is retried next time', async () => {
     stubCanvas()
     vi.stubGlobal('createImageBitmap', async (src: { width: number; height: number }) => bitmap(src.width, src.height))
     const fetch = vi.fn(async () => new Response('', { status: 404 }))

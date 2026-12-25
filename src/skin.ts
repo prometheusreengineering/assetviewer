@@ -1,8 +1,10 @@
 import { ref, watch } from 'vue'
 
-// Player skin used by emotes and the player previews. The default skin isn't on the Lunar CDN, so a
-// placeholder is drawn here; a Minecraft username loads that player's skin from mc-heads.net (CORS *).
+// Player skin used by emotes and the player previews: Steve's, or that of a Minecraft username, both from mc-heads.net
+// (CORS *). Without it a plain stand-in is drawn here.
 const KEY = 'assetviewer.skin'
+/** Mojang's own account with the classic skin (the player called Steve wears something else). */
+const STEVE = 'MHF_Steve'
 let saved = ''
 try {
   saved = localStorage.getItem(KEY) ?? ''
@@ -74,17 +76,24 @@ export async function skinIsSlim(name = skinName.value.trim()): Promise<boolean>
 
 const cache = new Map<string, Promise<ImageBitmap>>()
 
-/** The skin bitmap for `name` (placeholder if empty or the lookup fails); legacy 64x32 skins are expanded. */
+/** Only the base layer of a 64x64 skin: Steve has none on top, but that account's has stray pixels there. */
+function baseLayer(img: ImageBitmap): OffscreenCanvas {
+  const c = new OffscreenCanvas(64, 64)
+  const g = c.getContext('2d')!
+  for (const [x, y, w, h] of [[0, 0, 32, 16], [0, 16, 56, 16], [16, 48, 32, 16]] as Rect[]) g.drawImage(img, x, y, w, h, x, y, w, h)
+  return c
+}
+
+/** The skin bitmap for `name` (Steve if empty, the stand-in if the lookup fails); legacy 64x32 skins are expanded. */
 export function skinBitmap(name = skinName.value.trim()): Promise<ImageBitmap> {
   let p = cache.get(name)
   if (!p) {
     p = (async () => {
-      if (!name) return createImageBitmap(placeholder())
       try {
-        const res = await fetch(`https://mc-heads.net/skin/${encodeURIComponent(name)}`)
+        const res = await fetch(`https://mc-heads.net/skin/${encodeURIComponent(name || STEVE)}`)
         if (!res.ok) throw new Error(String(res.status))
         const img = await createImageBitmap(await res.blob())
-        if (img.height >= 64) return img
+        if (img.height >= 64) return name ? img : createImageBitmap(baseLayer(img))
         // Old 64x32 skins: the left limbs reuse the right ones.
         const c = new OffscreenCanvas(64, 64)
         const g = c.getContext('2d')!
@@ -93,7 +102,7 @@ export function skinBitmap(name = skinName.value.trim()): Promise<ImageBitmap> {
         g.drawImage(img, 40, 16, 16, 16, 32, 48, 16, 16)
         return createImageBitmap(c)
       } catch (e) {
-        console.warn('skin lookup failed', name, e)
+        console.warn('skin lookup failed', name || STEVE, e)
         cache.delete(name)
         return createImageBitmap(placeholder())
       }
