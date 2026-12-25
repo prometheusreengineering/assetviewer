@@ -14,7 +14,7 @@ import { takeCatalog } from '../catalogs'
 import { describe } from '../meta'
 import { fetchImageSize } from '../../dimensions'
 import { formatBytes } from '../../format'
-import { dressPlayer, NECK } from './dress'
+import { dressPlayer, NECK, type Wearable } from './dress'
 import { emoteSources, loadEmote, loneEffects } from './emotes'
 import { humanize, PREFIX, RESOURCE_CATEGORIES, type LunarCatalog, type LunarEntry } from './catalog'
 import { COSMETIC_LABELS, RESOURCE_LABELS } from './labels'
@@ -466,7 +466,7 @@ export const lunarProvider: CosmeticProvider = {
       defs.push({ id, count: counts.get(id)!, label: RESOURCE_LABELS[id]![0], icon: RESOURCE_LABELS[id]![1], group: 'Resources (2D)' })
     }
     defs.unshift({ id: OUTFIT, count: counts.get('emotes') ?? 0, label: 'Outfit builder', icon: 'pi-user-edit', group: 'Tools' })
-    defs.unshift({ id: EVERYTHING, count: catalog!.entries.length, label: 'Everything', icon: 'pi-th-large', group: '' })
+    defs.unshift({ id: EVERYTHING, count: catalog!.entries.length, label: 'All', icon: 'pi-th-large', group: '' })
     return defs
   },
 
@@ -546,6 +546,8 @@ export const lunarProvider: CosmeticProvider = {
     const em = emote ? catalog!.emotes?.emotes.find((x) => x.id === emote.fields.id) : undefined
     return dressPlayer(entries, em, catalog!.emotes, hashOf, (e, slim) => lunarProvider.loadModel(e.item, { raw: true, slim }))
   },
+
+  wornAs: (item) => byId.get(item.id),
 
   itemById: (id) => byId.get(id)?.item,
 
@@ -689,4 +691,11 @@ export const lunarProvider: CosmeticProvider = {
 export async function lunarHashOf(): Promise<(rel: string) => string> {
   await lunarProvider.load()
   return hashOf
+}
+
+/** A player wearing items of several providers, optionally in one of Lunar's emotes. */
+export async function dressMixed(worn: (Wearable & { load: (slim: boolean) => Promise<LoadedModel> })[], emote?: CosmeticItem): Promise<LoadedModel> {
+  const hashOf = await lunarHashOf()
+  const em = emote ? catalog?.emotes?.emotes.find((x) => x.id === emote.fields.id) : undefined
+  return dressPlayer(worn, em, catalog?.emotes, hashOf, (e, slim) => e.load(slim))
 }

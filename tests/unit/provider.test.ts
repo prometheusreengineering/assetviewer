@@ -91,9 +91,9 @@ describe('enrich', () => {
 
 describe('categories', () => {
   const cats = () => lp.categories()
-  it('starts with Everything and the outfit builder', () => {
+  it('starts with All and the outfit builder', () => {
     const [all, outfit] = cats()
-    expect(all).toMatchObject({ id: EVERYTHING, label: 'Everything', group: '', count: lp.items(EVERYTHING).length })
+    expect(all).toMatchObject({ id: EVERYTHING, label: 'All', group: '', count: lp.items(EVERYTHING).length })
     expect(outfit).toMatchObject({ id: OUTFIT, label: 'Outfit builder', group: 'Tools', count: 4 })
   })
   it('orders cosmetics by the label table, unknown ones last, then visible resource categories', () => {

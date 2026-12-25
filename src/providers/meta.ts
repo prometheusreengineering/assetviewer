@@ -12,6 +12,12 @@ export interface ProviderMeta {
 
 const list: ProviderMeta[] = [
   {
+    id: 'all',
+    name: 'All providers',
+    desc: 'Every provider in one place',
+    about: { host: "each provider's own servers and your own files", owner: 'any of these clients and mods or their makers' },
+  },
+  {
     id: 'lunar',
     name: 'Lunar Client',
     desc: 'Cosmetics, emotes and resources from the Lunar Client CDN',

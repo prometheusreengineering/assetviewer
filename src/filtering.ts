@@ -108,6 +108,16 @@ export function matches(item: CosmeticItem, rule: Rule, type: FieldType): boolea
   }
 }
 
+/** The union of several categories' fields, their options merged. */
+export function mergeFields(lists: FieldDef[][]): FieldDef[] {
+  const out = new Map<string, FieldDef>()
+  for (const f of lists.flat()) {
+    const prev = out.get(f.key)
+    out.set(f.key, prev?.options && f.options ? { ...prev, options: [...new Set([...prev.options, ...f.options])].sort() } : prev ?? f)
+  }
+  return [...out.values()]
+}
+
 function sortValue(item: CosmeticItem, f: FieldDef): number | string | undefined {
   const v = valueOf(item, f.key)
   if (v === undefined || v === '') return undefined

@@ -59,13 +59,28 @@ const home = new Map<string, string>()
 const scanned = new Set<string>()
 const actions = new Map<string, Promise<{ action: BobjAction; text: string; file: string } | undefined>>()
 
+// A page of emote cards asks for the same few files over and over: they stay decoded until that is over.
+const texts = new Map<string, { text: Promise<string>; timer: ReturnType<typeof setTimeout> }>()
+const KEEP_TEXT = 15_000
+function actionText(hash: string) {
+  const had = texts.get(hash)
+  if (had) clearTimeout(had.timer)
+  const text = had?.text ?? getFileText(hash)
+  const timer = setTimeout(() => texts.delete(hash), KEEP_TEXT)
+  // Node (tests, scripts) shouldn't wait for it.
+  ;(timer as unknown as { unref?: () => void }).unref?.()
+  texts.set(hash, { text, timer })
+  text.catch(() => texts.delete(hash))
+  return text
+}
+
 export function findAction(name: string, data: EmotesJson, hashOf: HashOf) {
   let p = actions.get(name)
   if (!p) {
     p = (async () => {
       for (const f of [home.get(name), ...data.actions.map(strip)]) {
         if (!f || (scanned.has(f) && home.get(name) !== f)) continue
-        const text = await getFileText(hashOf(f))
+        const text = await actionText(hashOf(f))
         if (!scanned.has(f)) {
           scanned.add(f)
           for (const n of actionNames(text)) if (!home.has(n)) home.set(n, f)
