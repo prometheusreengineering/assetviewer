@@ -3,11 +3,10 @@
 import { Matrix4, Mesh, type Object3D } from 'three'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { getFileJson, getFileText } from '../../../src/cdn'
-import { gekModelPath, lunarProvider as lp } from '../../../src/providers/lunar'
+import { lunarProvider as lp } from '../../../src/providers/lunar'
 import { PREFIX, type EmotesJson } from '../../../src/providers/lunar/catalog'
 import { findAction, playerBody } from '../../../src/providers/lunar/emotes'
 import { compile, newScope, parseFunctions } from '../../../src/three/animation/molang'
-import type { GeoFile } from '../../../src/three/geoModel'
 import { Emitter, type Scheme } from '../../../src/three/particles'
 import type { CosmeticItem } from '../../../src/providers/types'
 import { installBitmapStubs } from '../../helpers/bitmaps'
@@ -27,18 +26,16 @@ function drawn(o: Object3D) {
   })
   return n
 }
+/** Particles in the air. */
+function particles(o: Object3D) {
+  let n = 0
+  o.traverseVisible((x) => {
+    if (x instanceof Mesh && x.geometry.getAttribute('aCenter')) n += x.geometry.drawRange.count / 6
+  })
+  return n
+}
 /** Up to `n` items spread evenly over the list. */
 const spread = <T>(xs: T[], n: number) => (xs.length <= n ? xs : Array.from({ length: n }, (_, i) => xs[Math.floor((i * xs.length) / n)]!))
-
-/** Auras that are a model without cubes plus a particle effect (`morph`), which isn't drawn for cosmetics yet. */
-const particleAuras: CosmeticItem[] = []
-async function isParticleAura(i: CosmeticItem) {
-  const gek = await getFileJson<{ model?: string | Record<string, string> }>(hashOf(String(i.fields.path)))
-  const model = gekModelPath(gek.model, false)
-  if (!model) return false
-  const geo = await getFileJson<GeoFile>(hashOf(model))
-  return !geo['minecraft:geometry']?.some((g) => g.bones?.some((b) => b.cubes?.length))
-}
 
 beforeAll(async () => {
   installMemoryCaches()
@@ -47,9 +44,6 @@ beforeAll(async () => {
   await lp.load()
   files = new Map(lp.indexedFiles!().map((f) => [PREFIX + f.path, f.hash]))
   emotes = await getFileJson<EmotesJson>(hashOf('emotes/emotes.json'))
-  const auras = lp.items('auras').filter((i) => String(i.fields.path).endsWith('.gek.json'))
-  const empty = await Promise.all(auras.map(isParticleAura))
-  particleAuras.push(...auras.filter((_, i) => empty[i]))
 })
 afterAll(() => {
   vi.unstubAllGlobals()
@@ -62,7 +56,7 @@ describe('live models (sample)', () => {
     for (const c of lp.categories()) {
       if (c.group !== 'Cosmetics (3D)' || c.id === 'emotes') continue
       // catalog items (numeric ids) that render in 3D
-      out.push(...spread(lp.items(c.id).filter((i) => i.render === '3d' && /^\d+$/.test(i.id) && !particleAuras.includes(i)), PER_CATEGORY))
+      out.push(...spread(lp.items(c.id).filter((i) => i.render === '3d' && /^\d+$/.test(i.id)), PER_CATEGORY))
     }
     return out
   }
@@ -77,7 +71,8 @@ describe('live models (sample)', () => {
         m.tick(0)
         if (!drawn(m.object)) failures.push(`${it.category}/${it.name}: nothing drawn`)
         const raw = await lp.loadModel(it, { raw: true })
-        if (!drawn(raw.object)) failures.push(`${it.category}/${it.name}: nothing drawn in player space`)
+        // A worn aura's particles come from dressPlayer (tested below).
+        if (!it.fields.morph && !drawn(raw.object)) failures.push(`${it.category}/${it.name}: nothing drawn in player space`)
         m.dispose()
         raw.dispose()
       } catch (e) {
@@ -87,14 +82,18 @@ describe('live models (sample)', () => {
     expect(failures).toEqual([])
   })
 
-  // Known gap: only emotes get their particles, so these auras are blank.
-  it.fails('auras made of particles only draw something', { timeout: 60_000 }, async () => {
+  // Some auras are nothing but particles; wings and jetpacks have them on top of their model.
+  it('cosmetics with a particle effect show particles, alone and on a player', { timeout: 120_000 }, async () => {
+    const items = lp.items('everything').length ? lp.items('everything') : lp.categories().flatMap((c) => lp.items(c.id))
+    const withFx = [...new Set(items)].filter((i) => i.fields.morph && i.category !== 'emotes')
+    expect(withFx.length).toBeGreaterThan(5)
     const blank: string[] = []
-    for (const it of particleAuras) {
-      const m = await lp.loadModel(it)
-      m.tick(0)
-      if (!drawn(m.object)) blank.push(it.name)
-      m.dispose()
+    for (const it of withFx) {
+      for (const [how, m] of [['alone', await lp.loadModel(it)], ['worn', await lp.dressPlayer!([it])]] as const) {
+        for (let ms = 0; ms <= 1500; ms += 50) m.tick(ms)
+        if (!particles(m.object)) blank.push(`${it.name} (${how})`)
+        m.dispose()
+      }
     }
     expect(blank).toEqual([])
   })

@@ -16,6 +16,8 @@ export interface LunarEntry {
   /** Shared OBJ model key (legacy hats/bandannas/masks), or '' if none. */
   modelKey: string
   kind: Kind
+  /** Particle effect (an entry of particles/configuration.json), repeated every `ticks`. */
+  morph?: { name: string; ticks: number }
   /** Extra info rows for the modal. */
   info: Record<string, string>
 }
@@ -60,6 +62,8 @@ interface JsonCosmetic {
   colors: string[]
   tags: string[]
   releasedAt?: string
+  morph?: string | null
+  morphDuration?: number
 }
 
 async function loadFileMap() {
@@ -164,6 +168,7 @@ export async function loadLunarCatalog(): Promise<LunarCatalog> {
       path,
       modelKey,
       kind,
+      ...(c.morph ? { morph: { name: c.morph, ticks: c.morphDuration || 60 } } : {}),
       item: {
         id: String(c.id),
         name: c.name || String(c.id),
@@ -174,6 +179,7 @@ export async function loadLunarCatalog(): Promise<LunarCatalog> {
           colors: c.colors ?? [],
           animated: !!c.animated || has(path + '.mcmeta'),
           special: !!c.special,
+          ...(c.morph ? { morph: c.morph } : {}),
           ...(c.releasedAt && !Number.isNaN(Date.parse(c.releasedAt)) ? { released: Date.parse(c.releasedAt) } : {}),
         },
       },

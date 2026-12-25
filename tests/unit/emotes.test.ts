@@ -1,7 +1,7 @@
-import { Mesh, Vector3 } from 'three'
+import { Group, Mesh, Vector3 } from 'three'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { EmotesJson } from '../../src/providers/lunar/catalog'
-import { BODY, emoteEffects, emoteSources, emoteTimeline, findAction, newPlayer, playerBody } from '../../src/providers/lunar/emotes'
+import { BODY, emoteEffects, emoteSources, emoteTimeline, findAction, loneEffects, newPlayer, playerBody, wornEffects } from '../../src/providers/lunar/emotes'
 import { installBitmapStubs } from '../helpers/bitmaps'
 import { installCdn, type FakeCdn } from '../helpers/cdnMock'
 import { LUNAR_FULL, LUNAR_FILES, P } from '../fixtures/lunar'
@@ -180,5 +180,59 @@ describe('emoteEffects', () => {
     const p = await newPlayer(hashOf)
     expect(await emoteEffects(emote(2), hashOf, p, 20)).toBeUndefined()
     expect(await emoteEffects({ ...emote(2), morph: 'not_configured' }, hashOf, p, 20)).toBeUndefined()
+  })
+})
+
+describe('cosmetic effects', () => {
+  const mesh = (fx: { object: { children: unknown[] } }) => fx.object.children[0] as Mesh
+  const count = (fx: { object: { children: unknown[] } }) => mesh(fx).geometry.drawRange.count / 6
+  /** Mean position of the particles in the air. */
+  const middle = (fx: { object: { children: unknown[] } }) => {
+    const c = mesh(fx).geometry.getAttribute('aCenter')
+    const n = count(fx)
+    const at = [0, 0, 0]
+    for (let i = 0; i < n; i++) [c.getX(i * 4), c.getY(i * 4), c.getZ(i * 4)].forEach((v, k) => (at[k]! += v / n))
+    return at
+  }
+  const run = (fx: { update(t: number): void }, from: number, to: number) => {
+    for (let t = from; t <= to; t++) fx.update(t)
+  }
+
+  it('hang from the chest, +z behind the back, the same with and without a player', async () => {
+    const p = await newPlayer(hashOf)
+    p.object.updateMatrixWorld(true)
+    const worn = (await wornEffects({ name: 'back', ticks: 60 }, hashOf, p))!
+    p.object.updateMatrixWorld(true)
+    const space = new Group()
+    const lone = (await loneEffects({ name: 'back', ticks: 60 }, hashOf, space))!
+    space.updateMatrixWorld(true)
+    // The fixture's skeleton isn't Lunar's: compare with its own body bone.
+    const chest = p.skel.bones.get('body')!.localToWorld(new Vector3(0, 0.375, 0.5))
+    run(worn, 0, 15)
+    run(lone, 0, 15)
+    expect(count(worn)).toBeGreaterThan(3)
+    middle(worn).forEach((v, i) => expect(Math.abs(v - chest.getComponent(i))).toBeLessThan(0.7))
+    middle(lone).forEach((v, i) => expect(Math.abs(v - [0, 1.125, -0.5][i]!)).toBeLessThan(0.7))
+    worn.dispose()
+    lone.dispose()
+    p.dispose()
+  })
+  it('repeat every cycle, and the end of a cycle clears nothing', async () => {
+    const space = new Group()
+    const fx = (await loneEffects({ name: 'back', ticks: 20 }, hashOf, space))!
+    run(fx, 0, 19)
+    const before = count(fx)
+    fx.update(20)
+    expect(before).toBeGreaterThan(3)
+    expect(count(fx)).toBeGreaterThan(before / 2)
+    // on for 20 ticks of 60: gone once the last particles died
+    const rare = (await loneEffects({ name: 'back', ticks: 60 }, hashOf, new Group()))!
+    run(rare, 0, 40)
+    expect(count(rare)).toBe(0)
+    run(rare, 41, 70)
+    expect(count(rare)).toBeGreaterThan(0)
+  })
+  it('an unknown effect draws nothing', async () => {
+    expect(await loneEffects({ name: 'nope', ticks: 60 }, hashOf, new Group())).toBeUndefined()
   })
 })

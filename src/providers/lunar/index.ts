@@ -1,4 +1,4 @@
-import { Box3, Group, Quaternion, Vector3, type MeshLambertMaterial, type Object3D } from 'three'
+import { Box3, Group, Mesh, Quaternion, Vector3, type MeshLambertMaterial, type Object3D } from 'three'
 import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js'
 import { fileUrl, getFileBuffer, getFileJson, getFileText } from '../../cdn'
 import type { AnimFile } from '../../three/animation/bedrockAnim'
@@ -11,8 +11,8 @@ import type { CategoryDef, CosmeticItem, CosmeticProvider, DownloadFile, FieldDe
 import { LUNAR_INDEXES } from '../../config'
 import { fetchImageSize } from '../../dimensions'
 import { formatBytes } from '../../format'
-import { dressPlayer } from './dress'
-import { emoteSources, loadEmote } from './emotes'
+import { dressPlayer, NECK } from './dress'
+import { emoteSources, loadEmote, loneEffects } from './emotes'
 import { humanize, loadLunarCatalog, PREFIX, RESOURCE_CATEGORIES, type LunarCatalog, type LunarEntry } from './catalog'
 
 export const COSMETIC_LABELS: Record<string, [string, string]> = {
@@ -161,6 +161,49 @@ export function gekModelPath(model: string | Record<string, string> | undefined,
   return (pick ?? entries.find((e) => !isSlim(e)) ?? entries[0])?.[0]
 }
 
+/** Room for an aura that is only particles (player space, blocks): they float around the legs. */
+const AURA_BOX = new Box3(new Vector3(-0.9, -0.5, -0.9), new Vector3(0.9, 1.2, 0.9))
+
+/**
+ * Adds a cosmetic's particle effect to its fitted model. `turned`: the model faces -z (geks), a half turn from
+ * player space; `up`: where the model's origin is on the player. Worn cosmetics get theirs in dress.ts.
+ */
+async function withMorph(model: LoadedModel, entry: LunarEntry, turned: boolean, up = 0): Promise<LoadedModel> {
+  if (!entry.morph) return model
+  const fitted = model.object
+  const space = new Group()
+  if (turned) space.rotation.y = Math.PI
+  let empty = true
+  fitted.traverse((o) => {
+    if (o instanceof Mesh) empty = false
+  })
+  if (empty) {
+    const size = AURA_BOX.getSize(new Vector3())
+    fitted.scale.setScalar(1.6 / Math.max(size.x, size.y, size.z))
+    space.position.sub(AURA_BOX.getCenter(new Vector3()))
+  } else {
+    // fitObject centered the model by moving it: move the effect along.
+    space.position.copy(fitted.children[0]!.position)
+    space.position.y -= up
+  }
+  // The model alone is better than nothing when the effect can't be loaded.
+  const effects = await loneEffects(entry.morph, hashOf, space).catch(() => undefined)
+  if (!effects) return model
+  space.add(effects.object)
+  fitted.add(space)
+  fitted.updateMatrixWorld(true)
+  const { tick, dispose } = model
+  model.tick = (ms) => {
+    tick(ms)
+    effects.update(ms / 50)
+  }
+  model.dispose = () => {
+    effects.dispose()
+    dispose()
+  }
+  return model
+}
+
 async function loadGek(entry: LunarEntry, playerSpace = false, slim = false): Promise<LoadedModel> {
   const gekHash = hashOf(entry.path)
   const raw = await getFileJson<{
@@ -201,7 +244,7 @@ async function loadGek(entry: LunarEntry, playerSpace = false, slim = false): Pr
   // Default pose: idle, else whatever the state machine plays unconditionally (plays_when "1"), e.g. auras' "main".
   const states = (raw.state_machine?.controllers ?? []).flatMap((c) => c.states ?? [])
   const preferred = ['idle', ...states.filter((x) => String(x.plays_when).trim() === '1').map((x) => x.anim), 'main']
-  return finish(
+  const model = finish(
     await buildLunarRig(geo, texBuf, stripNs(gek.texture), anim, preferred, files, playerSpace, (root) => {
       // Bedrock geometry is x-mirrored and faces -z (Blockbench negates x on import). Unmirror it for the plain
       // view (front still towards the camera at -z); on a player (faces +z) that plus a half turn is a z flip.
@@ -218,6 +261,7 @@ async function loadGek(entry: LunarEntry, playerSpace = false, slim = false): Pr
       root.userData.hideParts = (['head', 'body', 'right_arm', 'left_arm', 'right_leg', 'left_leg'] as const).filter((p) => raw[`hide_${p}`] === true)
     }, true),
   )
+  return playerSpace ? model : withMorph(model, entry, true)
 }
 
 // Legacy "dragon wings" textures are ender dragon sheets (256 grid, x4): the vanilla dragon wing is a 56-long
@@ -365,8 +409,11 @@ async function loadObj(entry: LunarEntry, raw = false): Promise<LoadedModel> {
   const space = cy > 0.6 ? 'feet-up' : cy < (body ? -0.4 : -1) ? 'feet' : 'local'
   const obj = new Group()
   obj.add(parsedObj)
+  // Jetpacks are y-up from the neck and drawn on the +z side: turned, they hang on the back.
+  const jetpack = folder.startsWith('jetpack')
+  if (jetpack) parsedObj.rotation.y = Math.PI
   // The face mask is y-up too (its straps rise above the plate); flipped it was upside down.
-  if (space !== 'feet-up' && folder !== 'mask') parsedObj.rotation.z = Math.PI
+  else if (space !== 'feet-up' && folder !== 'mask') parsedObj.rotation.z = Math.PI
   obj.userData.objSpace = space
   obj.userData.objBody = body
   obj.userData.objFolder = folder
@@ -377,7 +424,7 @@ async function loadObj(entry: LunarEntry, raw = false): Promise<LoadedModel> {
     { name: baseName(objPath), data: new Uint8Array(objBuf) },
     { name: baseName(entry.path), data: new Uint8Array(texBuf) },
   ]
-  return finish({
+  const model = finish({
     object: raw ? obj : fitObject(obj),
     material,
     layout: stackedFrames(frames, mc?.frametimeMs ?? 125),
@@ -385,6 +432,7 @@ async function loadObj(entry: LunarEntry, raw = false): Promise<LoadedModel> {
     flipY: true,
     files,
   })
+  return raw ? model : withMorph(model, entry, false, space === 'local' ? NECK : 0)
 }
 
 const TEXT_EXT = /\.(json|molang|fsh|vsh|glsl|txt|mcmeta|csv|properties|yml|yaml)$/i

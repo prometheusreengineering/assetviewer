@@ -4,7 +4,7 @@ import { fitObject } from '../../three/fit'
 import { createTexture } from '../../three/geoModel'
 import { Emitter, type Scheme } from '../../three/particles'
 import type { FnLib } from '../../three/animation/molang'
-import { BoxGeometry, CanvasTexture, Euler, Group, Matrix4, Mesh, MeshLambertMaterial, NearestFilter, Quaternion, SRGBColorSpace, Vector3, type Object3D, type Texture } from 'three'
+import { BoxGeometry, CanvasTexture, Euler, Group, Matrix4, Mesh, MeshLambertMaterial, NearestFilter, Object3D, Quaternion, SRGBColorSpace, Vector3, type Texture } from 'three'
 import { vanillaImage } from '../../three/vanillaTextures'
 import { createPlayer, type Player } from '../../three/player'
 import { isSlimSkin, skinBitmap } from '../../skin'
@@ -223,8 +223,59 @@ export interface Effects {
   dispose(): void
 }
 
-/** Particle effects of an emote: its `morph` entries from particles/configuration.json (scheme + bone + start/length), or `particleEffect`. */
-export async function emoteEffects(em: EmoteDef, hashOf: HashOf, player: Player, durationTicks: number): Promise<Effects | undefined> {
+/** Particle effects of an emote, on the player's bones. */
+export function emoteEffects(em: EmoteDef, hashOf: HashOf, player: Player, durationTicks: number): Promise<Effects | undefined> {
+  return morphEffects(em, hashOf, player.object, (name) => player.skel.bones.get(name), durationTicks)
+}
+
+/** A cosmetic's particle effect: an entry of particles/configuration.json, repeated every `ticks`. */
+export interface Morph {
+  name: string
+  ticks: number
+}
+/**
+ * Cosmetics' effects hang from the end of the body bone (the chest), not its start (the hips): only there do
+ * the wings' sparkles touch the wings and the flames come out under a jetpack.
+ */
+const BODY_LENGTH = 0.375
+const BODY_START = 0.75
+
+/** Particle effects of a worn cosmetic, following the player's bones. */
+export function wornEffects(morph: Morph, hashOf: HashOf, player: Player): Promise<Effects | undefined> {
+  const bone = (name: string) => {
+    const b = player.skel.bones.get(name)
+    if (!b || name !== 'body') return b
+    const end = new Object3D()
+    end.position.y = BODY_LENGTH
+    b.add(end)
+    return end
+  }
+  return morphEffects({ morph: morph.name }, hashOf, player.object, bone, morph.ticks, true)
+}
+
+/** Particle effects of a cosmetic shown without a player: `space` is player space (blocks, feet at 0, facing +z). */
+export function loneEffects(morph: Morph, hashOf: HashOf, space: Object3D): Promise<Effects | undefined> {
+  // The body bone at rest: its z points backwards.
+  const body = new Object3D()
+  body.position.y = BODY_START + BODY_LENGTH
+  body.rotation.y = Math.PI
+  space.add(body)
+  return morphEffects({ morph: morph.name }, hashOf, space, (name) => (name === 'body' ? body : undefined), morph.ticks, true)
+}
+
+/**
+ * The `morph` entries from particles/configuration.json (scheme + bone + start/length), or `particleEffect`.
+ * The particles are drawn in `space` (add `object` to it). With `repeat` the entries' times start over every
+ * `durationTicks` while the particles in the air live on.
+ */
+async function morphEffects(
+  em: Pick<EmoteDef, 'morph' | 'particleEffect'>,
+  hashOf: HashOf,
+  space: Object3D,
+  boneOf: (name: string) => Object3D | undefined,
+  durationTicks: number,
+  repeat = false,
+): Promise<Effects | undefined> {
   const entries: { scheme: string; bone: string; start: number; end: number; local: Matrix4 }[] = []
   // Blockbuster block morphs ({Block:"minecraft:grass"}): a block held on a bone for a while.
   const blockEntries: { block: string; bone: string; start: number; end: number; local: Matrix4 }[] = []
@@ -259,13 +310,13 @@ export async function emoteEffects(em: EmoteDef, hashOf: HashOf, player: Player,
     if (!scheme) continue
     const render = scheme.particle_effect.description.basic_render_parameters
     const boneName = en.bone || render.bone || 'anchor'
-    const bone = player.skel.bones.get(boneName)
+    const bone = boneOf(boneName)
     if (!bone) continue
     const tex = await particleTexture(render.texture, hashOf)
     const out = new Matrix4()
-    // Emitter transform in the player's own space (the particle group is a child of player.object).
+    // Emitter transform in the player's own space (the particle group is a child of `space`).
     const e = new Emitter(scheme, NO_LIB, tex, () => {
-      inv.copy(player.object.matrixWorld).invert()
+      inv.copy(space.matrixWorld).invert()
       return out.copy(inv).multiply(bone.matrixWorld).multiply(en.local)
     })
     object.add(e.object)
@@ -273,7 +324,7 @@ export async function emoteEffects(em: EmoteDef, hashOf: HashOf, player: Player,
   }
   const blocks: { mesh: Mesh; bone: Object3D; local: Matrix4; start: number; end: number }[] = []
   for (const b of blockEntries) {
-    const bone = player.skel.bones.get(b.bone)
+    const bone = boneOf(b.bone)
     if (!bone) continue
     const mesh = blockMesh(b.block)
     mesh.matrixAutoUpdate = false
@@ -283,21 +334,27 @@ export async function emoteEffects(em: EmoteDef, hashOf: HashOf, player: Player,
   }
   if (!emitters.length && !blocks.length) return undefined
   let last = -1
+  let cycle = 0
   const blockInv = new Matrix4()
   return {
     object,
     update(tick) {
-      if (blocks.length) blockInv.copy(player.object.matrixWorld).invert()
+      const at = repeat ? tick % durationTicks : tick
+      if (blocks.length) blockInv.copy(space.matrixWorld).invert()
       for (const b of blocks) {
-        b.mesh.visible = tick >= b.start && tick < b.end
+        b.mesh.visible = at >= b.start && at < b.end
         if (b.mesh.visible) b.mesh.matrix.copy(blockInv).multiply(b.bone.matrixWorld).multiply(b.local)
       }
       const dt = (tick - last) / 20
       if (last < 0 || dt < 0 || dt > 0.5) for (const x of emitters) x.e.reset()
       const step = last < 0 || dt < 0 || dt > 0.5 ? 0 : dt
       last = tick
+      // One-shot emitters (a jetpack's burst) fire again every cycle, even when no frame falls between two.
+      const c = repeat ? Math.floor(tick / durationTicks) : 0
+      if (c !== cycle) for (const x of emitters) x.e.setEnabled(false)
+      cycle = c
       for (const x of emitters) {
-        x.e.setEnabled(tick >= x.start && tick < x.end)
+        x.e.setEnabled(at >= x.start && at < x.end)
         x.e.step(step)
       }
     },

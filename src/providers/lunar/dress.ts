@@ -3,7 +3,7 @@ import type { Player } from '../../three/player'
 import type { CosmeticItem, DownloadFile, LoadedModel } from '../types'
 import type { EmoteDef, EmotesJson } from './catalog'
 import { skinIsSlim } from '../../skin'
-import { emoteEffects, emoteTimeline, findAction, newPlayer } from './emotes'
+import { emoteEffects, emoteTimeline, findAction, newPlayer, wornEffects, type Effects, type Morph } from './emotes'
 
 type HashOf = (rel: string) => string
 
@@ -40,7 +40,7 @@ const ESSENTIAL: Record<string, string> = {
 const OTHER_SIDE: Record<string, string> = { right_arm: 'left_arm', left_arm: 'right_arm', right_leg: 'left_leg', left_leg: 'right_leg' }
 /** Older OBJ models (legacy hats/bodywear) are placed around these points (blocks). */
 const HEAD_CENTER = 1.75
-const NECK = 1.5
+export const NECK = 1.5
 const CHEST_CENTER = 1.125
 const CHEST_FRONT = 0.135
 const HEAD_TOP = 0.25
@@ -89,6 +89,8 @@ export function socket(bone: Object3D, obj: Object3D, part?: string, parentWorld
 export interface Wearable {
   kind: string
   item: CosmeticItem
+  /** Particle effect worn with it. */
+  morph?: Morph
 }
 
 /** Adds a raw (player-space) cosmetic to the player so its biped parts follow the player's bones. */
@@ -200,6 +202,10 @@ export async function dressPlayer<E extends Wearable>(
   const ticks = emote ? Math.max(emote.duration, action?.length ?? 0) || 1 : 0
   const effects = emote ? await emoteEffects(emote, hashOf, player, ticks) : undefined
   if (effects) player.object.add(effects.object)
+  const worn = (
+    await Promise.all(entries.map((e, i) => (models[i] && e.morph ? wornEffects(e.morph, hashOf, player).catch(() => undefined) : undefined)))
+  ).filter((x): x is Effects => !!x)
+  for (const x of worn) player.object.add(x.object)
   const anim = emote
     ? emoteTimeline(ticks, !!emote.looping, (t) => {
         player.pose(action, t)
@@ -226,10 +232,14 @@ export async function dressPlayer<E extends Wearable>(
     tick(ms) {
       anim?.tick(ms)
       for (const m of loaded) m.tick(ms)
+      if (!worn.length) return
+      player.object.updateMatrixWorld(true)
+      for (const x of worn) x.update(ms / 50)
     },
     dispose() {
       for (const m of loaded) m.dispose()
       effects?.dispose()
+      for (const x of worn) x.dispose()
       player.dispose()
     },
   }
