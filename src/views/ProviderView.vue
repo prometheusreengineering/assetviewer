@@ -337,7 +337,7 @@ const COLS_KEY = 'assetviewer.cols'
 // To start with, as many as make cards about this wide beside the sidebar and the details panel.
 const CARD = 180
 // The panel's width is --av-panel in style.css.
-const beside = window.innerWidth > 1100 ? 244 + Math.min(498, Math.max(332, window.innerWidth * 0.346)) : window.innerWidth > 768 ? 244 : 0
+const beside = window.innerWidth > 1100 ? 244 + Math.min(374, Math.max(300, window.innerWidth * 0.26)) : window.innerWidth > 768 ? 244 : 0
 const cols = ref(Math.min(12, Math.max(2, Math.round((window.innerWidth - beside) / CARD))))
 try {
   const saved = Number(localStorage.getItem(COLS_KEY))

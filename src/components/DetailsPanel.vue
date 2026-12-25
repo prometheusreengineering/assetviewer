@@ -492,8 +492,8 @@ const imageName = () => `${slug()}.${(props.item?.fields.ext as string) || 'webp
 .info dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
 .pair.wide dd { text-align: left; }
 .details.sheet:not(.open) { display: none; }
-.details.sheet { position: fixed; z-index: 20; top: 0; right: 0; bottom: 0; width: min(498px, 100%); box-shadow: 0 0 0 100vmax var(--av-veil); }
-.details.expanded { position: fixed; inset: 0; z-index: 20; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 360px; border-left: 0; box-shadow: none; overflow: hidden; }
+.details.sheet { position: fixed; z-index: 20; top: 0; right: 0; bottom: 0; width: min(var(--av-panel), 100%); box-shadow: 0 0 0 100vmax var(--av-veil); }
+.details.expanded { position: fixed; inset: 0; z-index: 20; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) var(--av-panel); border-left: 0; box-shadow: none; overflow: hidden; }
 .details.expanded .stage { height: 100%; max-height: none; aspect-ratio: auto; }
 .details.expanded .body { overflow-y: auto; padding-top: 1.5rem; border-left: 1px solid var(--av-border); }
 @media (max-width: 768px) {

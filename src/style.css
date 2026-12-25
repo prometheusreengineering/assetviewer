@@ -4,7 +4,9 @@ html, body, #app { height: 100%; margin: 0; }
  * border: hairlines; soft and mute: second and third level text;
  * thumb: scrollbars. panel: the width of the details beside the cards, less on a narrow window so cards keep room.
  */
-:root { --av-bg: #fff; --av-card: #eef3f7; --av-hover: #dbe6f0; --av-border: #d3dde6; --av-text: #0f1a24; --av-soft: #2b3a48; --av-mute: #566675; --av-stage: #fff; --av-veil: rgb(15 26 36 / 0.45); --av-thumb: #b7c5d2; --av-panel: clamp(332px, 34.6vw, 498px); color-scheme: light; }
+:root { --av-bg: #fff; --av-card: #eef3f7; --av-hover: #dbe6f0; --av-border: #d3dde6; --av-text: #0f1a24; --av-soft: #2b3a48; --av-mute: #566675; --av-stage: #fff; --av-veil: rgb(15 26 36 / 0.45); --av-thumb: #b7c5d2; --av-panel: clamp(300px, 26vw, 374px); color-scheme: light; }
+/* Lying over the page it needn't leave room for the cards. */
+@media (max-width: 1100px) { :root { --av-panel: 374px; } }
 :root.app-dark { --av-bg: #000; --av-card: #0d0f13; --av-hover: #1a1f27; --av-border: #23272f; --av-text: #f8f8f8; --av-soft: #d3dae2; --av-mute: #8a96a3; --av-stage: #000; --av-veil: rgb(0 0 0 / 0.72); --av-thumb: #343b46; color-scheme: dark; }
 body { background: var(--av-bg); color: var(--av-text); font-family: 'Space Grotesk Variable', system-ui, sans-serif; font-weight: 450; font-size: 0.9375rem; }
 code, pre { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; }
