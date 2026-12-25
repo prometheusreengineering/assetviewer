@@ -11,7 +11,15 @@ try {
 }
 export const dark = ref(initial)
 
-watch(dark, (d) => document.documentElement.classList.toggle('app-dark', d), { immediate: true })
+watch(
+  dark,
+  (d) => {
+    document.documentElement.classList.toggle('app-dark', d)
+    // index.html has the color links get on Discord; a phone's browser colors its own bars with this one.
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', d ? '#000000' : '#ffffff')
+  },
+  { immediate: true },
+)
 watch(dark, (d) => {
   try {
     localStorage.setItem(KEY, d ? 'dark' : 'light')
