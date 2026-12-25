@@ -2,7 +2,7 @@
 import Button from 'primevue/button'
 import Dialog from 'primevue/dialog'
 import ProgressBar from 'primevue/progressbar'
-import { zip, type AsyncZippable } from 'fflate'
+import type { AsyncZippable } from 'fflate'
 import { computed, ref } from 'vue'
 import { download } from '../download'
 import { formatBytes } from '../format'
@@ -56,6 +56,7 @@ async function run() {
     }
   }
   await Promise.all(Array.from({ length: 6 }, worker))
+  const { zip } = await import('fflate')
   if (cancelled) return
   phase.value = 'zipping'
   zip(tree, (err, data) => {

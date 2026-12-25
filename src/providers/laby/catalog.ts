@@ -1,3 +1,4 @@
+import { getFreshBuffer } from '../../cdn'
 import type { AnimFile } from '../../three/animation/bedrockAnim'
 import type { Part } from '../../three/bedrock'
 import type { Paint } from '../../three/paint'
@@ -220,4 +221,9 @@ export function buildLabyCatalog(
   }
   entries.sort((a, b) => a.item.name.localeCompare(b.item.name))
   return { entries, files: entries.length * 3 }
+}
+
+export async function loadLabyCatalog(): Promise<SimpleCatalog<LabyEntry>> {
+  const [cosmetics, emotes] = await Promise.all([COSMETICS_INDEX, EMOTES_INDEX].map(async (url) => JSON.parse(new TextDecoder().decode(await getFreshBuffer(url)))))
+  return buildLabyCatalog(cosmetics, emotes)
 }

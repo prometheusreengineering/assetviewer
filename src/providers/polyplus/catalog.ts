@@ -1,3 +1,4 @@
+import { getFreshBuffer } from '../../cdn'
 import type { CosmeticItem } from '../types'
 import type { SimpleCatalog, SimpleEntry } from '../simple'
 
@@ -95,4 +96,8 @@ export function buildPolyCatalog(api: { cosmetics?: ApiCosmetic[] }): SimpleCata
   }
   entries.sort((a, b) => a.item.name.localeCompare(b.item.name))
   return { entries, files }
+}
+
+export async function loadPolyCatalog(): Promise<SimpleCatalog<PolyEntry>> {
+  return buildPolyCatalog(JSON.parse(new TextDecoder().decode(await getFreshBuffer(INDEX_URL))))
 }

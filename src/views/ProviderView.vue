@@ -3,21 +3,22 @@ import Menu from 'primevue/menu'
 import Message from 'primevue/message'
 import ProgressSpinner from 'primevue/progressspinner'
 import Slider from 'primevue/slider'
-import { computed, onBeforeUnmount, ref, watch, watchEffect } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, ref, watch, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import CosmeticGrid from '../components/CosmeticGrid.vue'
+import { Grid, loadGrid } from '../components/grid'
+import GridPlaceholder from '../components/GridPlaceholder.vue'
 import FilterBar from '../components/FilterBar.vue'
 import SelectButton from 'primevue/selectbutton'
 import ToggleSwitch from 'primevue/toggleswitch'
 import { autoRotate } from '../viewPrefs'
 import HomeView from '../components/HomeView.vue'
-import LocalSetup from '../components/LocalSetup.vue'
 import ProviderSwitch from '../components/ProviderSwitch.vue'
 import SideControls from '../components/SideControls.vue'
-import OutfitBuilder from '../components/OutfitBuilder.vue'
 import ExportButton from '../components/ExportButton.vue'
 import { applyView, decodeRules, decodeSorts, encodeRules, encodeSorts, type Rule, type SortKey } from '../filtering'
-import { providers } from '../providers'
+import { lazy, saveData, whenIdle } from '../lazy'
+import { needProvider, providers } from '../providers'
+import { PROVIDERS } from '../providers/meta'
 import { stats } from '../stats'
 import { COLLECTION_PREFIX, FAV, useCollections } from '../collections'
 import { askConfirm, askText, notify } from '../dialogs'
@@ -25,10 +26,15 @@ import { clearSelection, MAX_COMPARE, selection, setSelection, toggleSelected } 
 import Button from 'primevue/button'
 import type { CategoryDef, CosmeticItem, FieldDef } from '../providers/types'
 
+const LocalSetup = defineAsyncComponent(lazy(() => import('../components/LocalSetup.vue')))
+const OutfitBuilder = defineAsyncComponent(lazy(() => import('../components/OutfitBuilder.vue')))
+
 const props = defineProps<{ provider: string; category?: string }>()
 const router = useRouter()
 const route = useRoute()
 const provider = computed(() => providers[props.provider]!)
+// Only a provider that reads the viewer's own files can turn out to need a setup page first.
+const local = computed(() => !!PROVIDERS[props.provider]?.local)
 
 const ready = ref(false)
 const error = ref('')
@@ -37,32 +43,53 @@ const categories = ref<CategoryDef[]>([])
 const reloadKey = ref(0)
 const needsSetup = ref(false)
 
-watchEffect(async () => {
-  void reloadKey.value
+async function load(stale: () => boolean) {
   ready.value = false
   error.value = ''
   // Until this provider has loaded, the footer mustn't keep showing the previous one's numbers.
   stats.value = undefined
   if (!provider.value.available) return
+  if (props.category === 'all-files') router.replace(`/${props.provider}/everything`)
+  if (!props.category) router.replace(`/${props.provider}/home`)
   try {
-    await provider.value.load()
+    const p = await needProvider(props.provider)
+    await p.load()
+    if (stale()) return
     needsSetup.value = !!provider.value.setup?.needed()
     categories.value = provider.value.categories()
     const st = provider.value.stats?.()
     stats.value = st && !needsSetup.value ? { name: provider.value.name, ...st } : undefined
     ready.value = true
-    if (props.category === 'all-files') return void router.replace(`/${props.provider}/everything`)
-    if (!props.category) router.replace(`/${props.provider}/home`)
   } catch (e) {
-    error.value = String(e)
+    if (!stale()) error.value = String(e)
   }
-})
+}
+watch(
+  [() => props.provider, reloadKey],
+  (_now, _before, onCleanup) => {
+    let stale = false
+    onCleanup(() => (stale = true))
+    void load(() => stale)
+  },
+  { immediate: true },
+)
 
 const plural = (n: number, word: string) => `${n.toLocaleString()} ${word}${n === 1 ? '' : 's'}`
 const isOutfit = computed(() => props.category === 'outfit')
 // Pages that are not an item grid.
 const isHome = computed(() => props.category === 'home')
 const isTool = computed(() => isOutfit.value || isHome.value)
+// An item page needs the grid's code: asked for along with the data, not after it.
+watch(isTool, (tool) => void (tool || loadGrid().catch(() => {})), { immediate: true })
+watch(
+  ready,
+  (r) =>
+    r &&
+    whenIdle(() => {
+      void loadGrid().catch(() => {})
+      void import('../components/OutfitBuilder.vue').catch(() => {})
+    }),
+)
 const collections = computed(() => useCollections(props.provider))
 const collection = computed(() => (props.category?.startsWith(COLLECTION_PREFIX) ? collections.value.get(props.category.slice(COLLECTION_PREFIX.length)) : undefined))
 // Tab title: the page you're on, then the app.
@@ -321,6 +348,25 @@ const pageLabel = computed(() => (isHome.value ? 'Home' : collection.value?.name
 // Ids the catalog doesn't know (an item that was removed, a foreign import) are kept but not counted: they never show.
 const knownCount = (ids: string[]) => ids.filter((id) => provider.value.itemById?.(id)).length
 
+// Resting the pointer on a category fetches what its first cards show, so a click finds the files there.
+const AHEAD = 12
+const fetched = new Set<string>()
+let hoverTimer: ReturnType<typeof setTimeout> | undefined
+onBeforeUnmount(() => clearTimeout(hoverTimer))
+function pointAt(e: Event) {
+  clearTimeout(hoverTimer)
+  const id = /\bto-(\S+)/.exec((e.target as Element).closest('.p-menu-item')?.className ?? '')?.[1]
+  if (!id || id === props.category || local.value || fetched.has(id) || saveData()) return
+  hoverTimer = setTimeout(() => {
+    fetched.add(id)
+    const p = provider.value
+    for (const it of p.items(id).slice(0, AHEAD)) {
+      if (it.render === 'image' || it.thumb === 'image') void p.imageUrl(it).catch(() => {})
+      else if (it.render === '3d' && !it.thumb) void p.sourceFiles?.(it).catch(() => {})
+    }
+  }, 100)
+}
+
 const menuModel = computed(() => {
   const groups = new Map<string, object[]>()
   for (const c of categories.value) {
@@ -329,7 +375,7 @@ const menuModel = computed(() => {
     groups.get(g)!.push({
       label: c.group === 'Tools' ? c.label : `${c.label} (${c.count})`,
       icon: `pi ${c.icon}`,
-      class: c.id === props.category ? 'cat-active' : '',
+      class: `to-${c.id}${c.id === props.category ? ' cat-active' : ''}`,
       command: () => void router.push(`/${props.provider}/${c.id}`),
     })
   }
@@ -363,7 +409,10 @@ const menuModel = computed(() => {
         <i class="pi pi-bars" /><span class="menu-label">{{ pageLabel }}</span><i class="pi pi-chevron-down chev" />
       </button>
       <div class="side-body" :class="{ open: menuOpen }">
-        <div class="side-menu"><Menu v-if="ready" :model="menuModel" /></div>
+        <div class="side-menu" @pointerover="pointAt" @pointerleave="pointAt">
+          <Menu v-if="ready" :model="menuModel" />
+          <div v-else-if="!error" class="menu-wait" aria-hidden="true"><i v-for="i in 18" :key="i" /></div>
+        </div>
         <SideControls />
       </div>
     </aside>
@@ -375,7 +424,7 @@ const menuModel = computed(() => {
         </div>
       </div>
       <Message v-else-if="error" severity="error" class="m">{{ error }}</Message>
-      <div v-else-if="!ready" class="center"><ProgressSpinner /></div>
+      <div v-else-if="!ready && (local || isOutfit)" class="center"><ProgressSpinner /></div>
       <LocalSetup v-else-if="needsSetup && provider.setup" :key="provider.id" :setup="provider.setup" :name="provider.name" @connected="reloadKey++" />
       <template v-else>
       <HomeView v-if="isHome" :provider="provider" @disconnected="reloadKey++" />
@@ -383,7 +432,7 @@ const menuModel = computed(() => {
       <template v-else>
       <div v-if="collection" class="collbar">
         <h2 class="collname icon-text"><i class="pi pi-bookmark-fill" />{{ collection.name }}</h2>
-        <span class="collcount">{{ plural(allItems.length, 'item') }}</span>
+        <span v-if="ready" class="collcount">{{ plural(allItems.length, 'item') }}</span>
         <span class="collactions">
           <Button label="Rename" icon="pi pi-pencil" size="small" severity="secondary" @click="renameCollection" />
           <Button v-if="collection.id !== 'fav'" label="Delete" icon="pi pi-trash" size="small" severity="secondary" @click="deleteCollection" />
@@ -402,7 +451,7 @@ const menuModel = computed(() => {
           <strong class="selcount">{{ actionItems.length }} selected</strong>
           <Button label="Clear" size="small" text severity="secondary" @click="clearSelection" />
         </template>
-        <span class="count">{{ plural(items.length, 'item') }}</span>
+        <span class="count"><template v-if="ready">{{ plural(items.length, 'item') }}</template></span>
         <SelectButton v-model="view" :options="VIEWS" option-value="value" option-label="title" :allow-empty="false" size="small" aria-label="View">
           <template #option="{ option }"><i :class="option.icon" :title="option.title" /></template>
         </SelectButton>
@@ -410,7 +459,10 @@ const menuModel = computed(() => {
         <label v-if="view === 'grid'" class="zoom" title="Rotate the 3D thumbnails (also applies to the modal, compare and outfit builder)"><ToggleSwitch v-model="autoRotate" /> Auto-rotate</label>
         </FilterBar>
       </div>
-      <CosmeticGrid
+      <GridPlaceholder v-if="!ready || !Grid" :cols="cols" :view="view" />
+      <component
+        :is="Grid"
+        v-else
         :key="provider.id + category"
         :provider="provider"
         :items="displayItems"
@@ -435,6 +487,9 @@ const menuModel = computed(() => {
 .side-body { display: contents; }
 .menu-toggle { display: none; }
 .side-menu { flex: 1; min-height: 0; overflow-y: auto; }
+.menu-wait { display: flex; flex-direction: column; gap: 0.9rem; padding: 0.75rem; }
+.menu-wait i { height: 1rem; border-radius: 4px; background: var(--av-hover); }
+.menu-wait i:nth-child(3n) { width: 70%; }
 .side :deep(.p-menu) { width: 100%; border: 0; background: transparent; }
 .side :deep(.cat-active .p-menu-item-content) { background: var(--av-border); color: var(--p-primary-color); }
 .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }

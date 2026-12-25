@@ -1,9 +1,11 @@
+import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { CDN_BASE, LUNAR_INDEXES } from '../../src/config'
 import { formatBytes } from '../../src/format'
 import { essentialProvider } from '../../src/providers/essential'
-import { providers } from '../../src/providers'
+import { loadProvider, providers } from '../../src/providers'
 import { lunarProvider } from '../../src/providers/lunar'
+import { preset } from '../../src/preset'
 import { createQueue } from '../../src/queue'
 
 describe('formatBytes', () => {
@@ -71,8 +73,10 @@ describe('config and providers', () => {
     expect(LUNAR_INDEXES).toHaveLength(2)
     for (const h of LUNAR_INDEXES) expect(h).toMatch(/^[0-9a-f]{40}$/)
   })
-  it('registers the providers by id', () => {
+  it('registers the providers by id, each in place once loaded', async () => {
     expect(Object.keys(providers)).toEqual(['lunar', 'dawn', 'essential', 'polyplus', 'laby', 'badlion'])
+    for (const p of Object.values(providers)) expect(p.items('everything')).toEqual([])
+    await Promise.all(Object.keys(providers).map(loadProvider))
     expect(providers.lunar).toBe(lunarProvider)
     expect(providers.essential).toBe(essentialProvider)
     for (const [id, p] of Object.entries(providers)) expect(p.id).toBe(id)
@@ -99,5 +103,16 @@ describe('gekModelPath', () => {
     expect(gekModelPath({ 'only.geo.json': '1' }, true)).toBe('only.geo.json')
     expect(gekModelPath('plain.geo.json', true)).toBe('plain.geo.json')
     expect(gekModelPath(undefined, false)).toBeUndefined()
+  })
+})
+
+describe('theme preset', () => {
+  it('has the tokens of every PrimeVue component the app imports', () => {
+    const files = readdirSync('src', { recursive: true, encoding: 'utf8' }).filter((f) => /\.(vue|ts)$/.test(f))
+    const used = new Set(files.flatMap((f) => [...readFileSync(`src/${f}`, 'utf8').matchAll(/['"]primevue\/([a-z]+)['"]/g)].map((x) => x[1]!)))
+    used.delete('config')
+    expect(used.size).toBeGreaterThan(10)
+    const have = new Set([...Object.keys(preset.components), ...Object.keys(preset.directives)])
+    expect([...used].filter((c) => !have.has(c))).toEqual([])
   })
 })

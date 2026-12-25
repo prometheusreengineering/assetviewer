@@ -5,6 +5,7 @@ import { mimeOf } from '../../three/animatedImage'
 import { lazyStore, pickedFiles, type LocalSetup, type LocalState } from '../localFiles'
 import { lunarHashOf } from '../lunar'
 import { dressPlayer } from '../lunar/dress'
+import { describe } from '../meta'
 import { simpleProvider, urlCache } from '../simple'
 import type { DownloadFile, LoadedModel } from '../types'
 import { BADLION_CATEGORIES, buildBadlionCatalog, COSMETICS_JSON, mergeDumps, MODELS_JSON, ROOT, type BadlionEntry, type RawCosmetic, type RawModels, type RawRegistry } from './catalog'
@@ -162,9 +163,7 @@ async function sources(e: BadlionEntry): Promise<DownloadFile[]> {
 }
 
 const provider = simpleProvider<BadlionEntry>({
-  id: 'badlion',
-  name: 'Badlion Client',
-  about: { host: 'your own game files', owner: 'Badlion', credits: ['Models, textures and names are read from the Badlion Client files on your own disk.'] },
+  ...describe('badlion'),
   categories: BADLION_CATEGORIES,
   fields: [
     ['model', 'Model', 'multi'],

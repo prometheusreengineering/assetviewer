@@ -14,8 +14,6 @@ import {
 import { autoRotate } from '../viewPrefs'
 import { releaseRenderer } from './releaseRenderer'
 
-const fullRatio = () => Math.min(window.devicePixelRatio, 2)
-
 export interface SlotRect {
   x: number
   y: number
@@ -25,8 +23,8 @@ export interface SlotRect {
 
 export interface Slot {
   el: HTMLElement
-  /** Where the slot is in the container's visible part, when that is known; otherwise `el` is measured. */
-  place?: () => SlotRect
+  /** Where the slot is in the container's visible part when scrolled to `top`, if that is known; otherwise `el` is measured. */
+  place?: (top: number) => SlotRect
   /** Never changes by itself, so it needs no redraw while nothing else does. */
   still?: boolean
   object: Object3D | null
@@ -48,10 +46,9 @@ void main() {
 
 /** Frames further apart than this (ms, on average) mean the GPU can't keep up. */
 const SLOW_FRAME = 24
-/** Then previews move at half the rate for a while, and are drawn coarser during a scroll. */
+/** Then previews move at half the rate for a while. (Not at a lower resolution: resizing the canvas stutters more than it saves.) */
 const EASE_FOR = 5000
 const EASED_FRAME = 30
-const EASED_SCALE = 0.6
 
 /**
  * One WebGL context for the whole grid. It draws only when something changed: a model that moves, a scroll, a
@@ -84,7 +81,6 @@ export class SharedRenderer {
   private lastFrame = 0
   private lastDraw = 0
   private easedUntil = 0
-  private scrollEnd?: ReturnType<typeof setTimeout>
 
   constructor() {
     this.renderer = this.createRenderer()
@@ -106,7 +102,7 @@ export class SharedRenderer {
   private createRenderer() {
     const r = new WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'high-performance' })
     r.setClearColor(0x000000, 0)
-    r.setPixelRatio(fullRatio())
+    r.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     Object.assign(r.domElement.style, { position: 'absolute', top: '0', left: '0', display: 'block' })
     r.domElement.addEventListener('webglcontextlost', this.onContextLost)
     return r
@@ -145,7 +141,6 @@ export class SharedRenderer {
   detach() {
     cancelAnimationFrame(this.raf)
     this.raf = 0
-    clearTimeout(this.scrollEnd)
     this.container?.removeEventListener('scroll', this.onScroll)
     this.resizeObserver?.disconnect()
     this.wrapper.remove()
@@ -181,17 +176,7 @@ export class SharedRenderer {
     if (!this.raf && this.container) this.raf = requestAnimationFrame(this.frame)
   }
 
-  private onScroll = () => {
-    if (performance.now() < this.easedUntil) {
-      this.renderer.setPixelRatio(fullRatio() * EASED_SCALE)
-      clearTimeout(this.scrollEnd)
-      this.scrollEnd = setTimeout(() => {
-        this.renderer.setPixelRatio(fullRatio())
-        this.invalidate()
-      }, 150)
-    }
-    this.invalidate()
-  }
+  private onScroll = () => this.invalidate()
 
   private get moving() {
     if (this.paused || !this.slots.size) return false
@@ -263,13 +248,15 @@ export class SharedRenderer {
       return { x: r.left - canvasRect.left, y: r.top - canvasRect.top, width: r.width, height: r.height }
     }
     const r = this.renderer
+    // Read once: each read makes the browser bring its layout up to date.
+    const top = this.container!.scrollTop
     r.setScissorTest(false)
     r.clear()
     r.setScissorTest(true)
     for (const slot of this.slots) {
       const obj = slot.object
       if (!obj) continue
-      const rect = slot.place?.() ?? measured(slot.el)
+      const rect = slot.place?.(top) ?? measured(slot.el)
       if (rect.y + rect.height < 0 || rect.y > this.cssH || rect.x + rect.width < 0 || rect.x > this.cssW) continue
       const x = rect.x
       const y = this.cssH - rect.y - rect.height

@@ -16,6 +16,7 @@ import { armorGeo, armorTexture } from '../../three/armor'
 import { skinIsSlim } from '../../skin'
 import { lunarHashOf } from '../lunar'
 import { dressPlayer } from '../lunar/dress'
+import { describe } from '../meta'
 import type { CategoryDef, CosmeticItem, CosmeticProvider, DownloadFile, DressOptions, FieldDef, LoadedModel } from '../types'
 import { buildEssentialCatalog, categoryId, ESSENTIAL_CATEGORIES, orderVariants, type EssentialCatalog, type EssentialEntry } from './catalog'
 import { armorHiddenBones, blockedArmor, boneSide, defaultSide, exclusiveCategories, hiddenBones, sidesOf, type ArmorPiece } from './rules'
@@ -509,10 +510,8 @@ async function dress(items: CosmeticItem[], emote?: CosmeticItem, opts: DressOpt
 }
 
 export const essentialProvider: CosmeticProvider = {
-  id: 'essential',
-  name: 'Essential Mod',
+  ...describe('essential'),
   available: true,
-  about: { host: 'your own Essential Mod files (nothing is hosted here)', owner: 'Essential Mod or ModCore' },
   setup: {
     state: essentialState,
     needed: () => !catalog,

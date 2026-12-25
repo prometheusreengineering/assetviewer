@@ -2,11 +2,11 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import AppDialog from './components/AppDialog.vue'
-import { providers } from './providers'
+import { PROVIDERS } from './providers/meta'
 import { stats } from './stats'
 
 const route = useRoute()
-const about = computed(() => (providers[String(route.params.provider)] ?? providers.lunar)?.about)
+const about = computed(() => (PROVIDERS[String(route.params.provider)] ?? PROVIDERS.lunar)?.about)
 </script>
 
 <template>

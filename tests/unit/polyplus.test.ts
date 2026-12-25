@@ -60,6 +60,8 @@ afterAll(() => vi.unstubAllGlobals())
 describe('PolyPlus catalog', () => {
   it('is one item per group, with slim and wide files as one variant', () => {
     const { entries, files } = buildPolyCatalog(API as never)
+    // plain data: a worker posts it
+    expect(structuredClone(entries)).toEqual(entries)
     expect(entries.map((e) => e.item.name)).toEqual(['A Cape', 'Cry', 'New Kind', 'Small Sheet Wings', 'Still', 'Test Boots', 'Test Hat'])
     expect(files).toBe(10)
     const hat = entries.at(-1)!

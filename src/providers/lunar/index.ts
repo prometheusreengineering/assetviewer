@@ -1,6 +1,7 @@
 import { Box3, Group, Mesh, Quaternion, Vector3, type MeshLambertMaterial, type Object3D } from 'three'
 import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js'
 import { fileUrl, getFileBuffer, getFileJson, getFileText } from '../../cdn'
+import { decodeImage } from '../../three/animatedImage'
 import type { AnimFile } from '../../three/animation/bedrockAnim'
 import { parseFunctions, type FnLib } from '../../three/animation/molang'
 import { fitObject } from '../../three/fit'
@@ -9,49 +10,16 @@ import { buildRig, finish, stackedFrames, type Rig } from '../../three/rig'
 import { createMaterial, createTexture, type GeoFile } from '../../three/geoModel'
 import type { CategoryDef, CosmeticItem, CosmeticProvider, DownloadFile, FieldDef, IndexedFile, LoadedModel } from '../types'
 import { LUNAR_INDEXES } from '../../config'
+import { takeCatalog } from '../catalogs'
+import { describe } from '../meta'
 import { fetchImageSize } from '../../dimensions'
 import { formatBytes } from '../../format'
 import { dressPlayer, NECK } from './dress'
 import { emoteSources, loadEmote, loneEffects } from './emotes'
-import { humanize, loadLunarCatalog, PREFIX, RESOURCE_CATEGORIES, type LunarCatalog, type LunarEntry } from './catalog'
+import { humanize, PREFIX, RESOURCE_CATEGORIES, type LunarCatalog, type LunarEntry } from './catalog'
+import { COSMETIC_LABELS, RESOURCE_LABELS } from './labels'
 
-export const COSMETIC_LABELS: Record<string, [string, string]> = {
-  hat: ['Hats', 'pi-crown'],
-  mask: ['Masks', 'pi-face-smile'],
-  bandanna: ['Bandannas', 'pi-flag'],
-  glasses: ['Glasses', 'pi-eye'],
-  dragon_wings: ['Wings', 'pi-send'],
-  cloak: ['Cloaks', 'pi-bookmark'],
-  pet: ['Pets', 'pi-heart'],
-  companion: ['Companions', 'pi-users'],
-  suits: ['Suits', 'pi-user'],
-  backpack: ['Backpacks', 'pi-briefcase'],
-  bodywear: ['Bodywear', 'pi-tag'],
-  shoes: ['Shoes', 'pi-arrow-down'],
-  neckwear: ['Neckwear', 'pi-link'],
-  auras: ['Auras', 'pi-sun'],
-  belts: ['Belts', 'pi-minus'],
-  shields: ['Shields', 'pi-shield'],
-  wristwear: ['Wristwear', 'pi-stopwatch'],
-  sword: ['Swords', 'pi-bolt'],
-  shovel: ['Shovels', 'pi-wrench'],
-  hand: ['Hand items', 'pi-hammer'],
-  items: ['Items', 'pi-box'],
-  emotes: ['Emotes', 'pi-video'],
-}
-
-export const RESOURCE_LABELS: Record<string, [string, string]> = {
-  badges: ['Badges', 'pi-verified'],
-  sprays: ['Sprays', 'pi-palette'],
-  emote_icons: ['Emote icons', 'pi-image'],
-  emote_textures: ['Emote textures', 'pi-images'],
-  emote_data: ['Emote models & data', 'pi-database'],
-  particle_textures: ['Particle textures', 'pi-sparkles'],
-  particle_data: ['Particle schemes', 'pi-sliders-h'],
-  icons: ['Icons', 'pi-th-large'],
-  misc: ['Misc images', 'pi-image'],
-  data: ['Data & shaders', 'pi-code'],
-}
+export { COSMETIC_LABELS, enrich, RESOURCE_LABELS } from './labels'
 
 export const ALL_FILES = 'all-files'
 /** Pseudo category holding every item of every category. */
@@ -61,6 +29,7 @@ const HIDDEN_CATEGORIES = new Set(['emote_icons', 'emote_textures', 'emote_data'
 export const OUTFIT = 'outfit'
 
 let owners: Map<string, LunarEntry> | undefined
+let folderSizes: Map<string, number> | undefined
 /** The catalog entry a file belongs to: the file itself, or a sibling sharing its folder and stem (geo, anim, texture, mcmeta). */
 export function ownerOf(path: string): LunarEntry | undefined {
   if (!owners) {
@@ -88,8 +57,7 @@ const hashOf = (relPath: string) => {
   if (!h) throw new Error(`Not in CDN index: ${relPath}`)
   return h
 }
-const toBitmap = (buf: ArrayBuffer, flipY: boolean) =>
-  createImageBitmap(new Blob([buf]), { imageOrientation: flipY ? 'flipY' : 'none' })
+const flippedBitmap = (buf: ArrayBuffer) => createImageBitmap(new Blob([buf]), { imageOrientation: 'flipY' })
 
 function getLib(): Promise<FnLib> {
   molangLib ??= getFileText(hashOf('cosmetics/functions.molang')).then(parseFunctions)
@@ -129,7 +97,7 @@ async function buildLunarRig(
   prep?: (root: Object3D) => void,
   flipU = false,
 ): Promise<Rig> {
-  const bitmap = await toBitmap(texBuf, false)
+  const bitmap = await decodeImage(texBuf)
   const d = geo['minecraft:geometry'][0]!.description
   const aspect = (d.texture_height ?? 16) / (d.texture_width ?? 16)
   const mc = await mcmetaFor(texRel)
@@ -395,7 +363,7 @@ async function loadObj(entry: LunarEntry, raw = false): Promise<LoadedModel> {
     getFileBuffer(hashOf(entry.path)),
     mcmetaFor(entry.path),
   ])
-  const bitmap = await toBitmap(texBuf, true)
+  const bitmap = await flippedBitmap(texBuf)
   const tex = createTexture(bitmap)
   const frames = Math.max(1, Math.round(bitmap.height / bitmap.width))
   const material = createMaterial(tex)
@@ -456,41 +424,16 @@ function blobUrl(path: string): Promise<string> {
 /** Entries whose main file is an image whose header can be read for width/height. */
 export const measurable = (e?: LunarEntry) => !!e && e.kind !== 'gek' && e.kind !== 'file' && e.kind !== 'emote' && /\.(webp|png|gif)$/i.test(e.path)
 
-/** Fills the catalog-wide fields (id, size, path, folder, ...) used by the filter and sort bar. */
-export function enrich(c: LunarCatalog) {
-  for (const e of c.entries) {
-    const f = e.item.fields
-    const cat = e.item.category
-    f.category = COSMETIC_LABELS[cat]?.[0] ?? RESOURCE_LABELS[cat]?.[0] ?? cat
-    if (e.kind === 'emote') {
-      // Emotes span several shared files; path/size of the icon would mislead.
-      f.type = '3D'
-      continue
-    }
-    const ext = e.path.split('.').pop() ?? ''
-    if (/^\d+$/.test(e.item.id)) f.id = Number(e.item.id)
-    f.path = e.path
-    f.folder = e.path.split('/').slice(0, -1).join('/')
-    f.ext = ext
-    f.size = c.sizes.get(PREFIX + e.path) ?? 0
-    f.type = e.item.render === '3d' ? '3D' : e.item.render === 'image' ? '2D' : 'File'
-    f.model = e.item.render === '3d'
-  }
-}
-
 export const lunarProvider: CosmeticProvider = {
-  id: 'lunar',
-  name: 'Lunar Client',
+  ...describe('lunar'),
   available: true,
-  about: { host: 'textures.lunarclientcdn.com', owner: 'Lunar Client or Moonsworth', credits: ["Emotes are stored in McHorse's Blockbuster model format."] },
 
   load() {
-    loading ??= loadLunarCatalog()
+    loading ??= takeCatalog('lunar')
       .then((c) => {
         catalog = c
         byId = new Map(c.entries.map((e) => [e.item.id, e]))
-        owners = undefined
-        enrich(c)
+        owners = folderSizes = undefined
       })
       .catch((err) => {
         // Not cached: coming back to this provider tries again.
@@ -657,10 +600,17 @@ export const lunarProvider: CosmeticProvider = {
     if (e.kind === 'emote') return 600_000
     if (e.kind === 'gek') {
       // A gek and its files share a folder.
-      const dir = PREFIX + e.path.replace(/\/[^/]+$/, '/')
-      let n = 0
-      for (const [p, size] of catalog!.sizes) if (p.startsWith(dir)) n += size
-      return n
+      if (!folderSizes) {
+        // Every folder with the size of all it holds: a big export asks for thousands.
+        folderSizes = new Map()
+        for (const [p, size] of catalog!.sizes) {
+          for (let i = p.lastIndexOf('/'); i > 0; i = p.lastIndexOf('/', i - 1)) {
+            const dir = p.slice(0, i)
+            folderSizes.set(dir, (folderSizes.get(dir) ?? 0) + size)
+          }
+        }
+      }
+      return folderSizes.get(PREFIX + e.path.replace(/\/[^/]+$/, '')) ?? 0
     }
     return catalog!.sizes.get(PREFIX + e.path) ?? 0
   },
@@ -734,8 +684,6 @@ export const lunarProvider: CosmeticProvider = {
     return out
   },
 }
-
-export { zipFiles } from '../../download'
 
 /** Lunar's file lookup, for other providers that put their cosmetics on Lunar's player body (outfit builder). */
 export async function lunarHashOf(): Promise<(rel: string) => string> {

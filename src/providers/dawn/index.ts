@@ -11,8 +11,10 @@ import { buildRig, finish } from '../../three/rig'
 import { buildEmote, type EssentialEmoteFile } from '../essential/emote'
 import { CAPE_GEO, CAPE_ON_PLAYER, lunarHashOf } from '../lunar'
 import { dressPlayer } from '../lunar/dress'
+import { takeCatalog } from '../catalogs'
+import { describe } from '../meta'
 import type { CategoryDef, CosmeticItem, CosmeticProvider, DownloadFile, FieldDef, IndexedFile, LoadedModel } from '../types'
-import { DAWN_CATEGORIES, DAWN_RESOURCES, EMOTE_BONES, EMOTES, dawnUrl, loadDawnCatalog, type DawnCatalog, type DawnEntry } from './catalog'
+import { DAWN_CATEGORIES, DAWN_RESOURCES, EMOTE_BONES, EMOTES, dawnUrl, type DawnCatalog, type DawnEntry } from './catalog'
 
 export { normalizeAnims }
 export const EVERYTHING = 'everything'
@@ -162,13 +164,11 @@ function enrich(c: DawnCatalog) {
 const measurable = (e?: DawnEntry) => !!e && e.kind !== 'file' && /\.(webp|avif|png)$/i.test(e.path)
 
 export const dawnProvider: CosmeticProvider = {
-  id: 'dawn',
-  name: 'Dawn Client',
+  ...describe('dawn'),
   available: true,
-  about: { host: 'assets.dawn.gg', owner: 'Dawn Client', credits: ['Models are Bedrock geometry with GeckoLib animations; textures are animated WebP/AVIF.'] },
 
   load() {
-    loading ??= loadDawnCatalog()
+    loading ??= takeCatalog('dawn')
       .then((c) => {
         catalog = c
         byId = new Map(c.entries.map((e) => [e.item.id, e]))

@@ -1,6 +1,7 @@
 import { Box3, Vector3, type Mesh, type Texture } from 'three'
-import { getFreshBuffer, getPlainBuffer } from '../../cdn'
+import { getPlainBuffer } from '../../cdn'
 import { skinBitmap } from '../../skin'
+import { decodeImage } from '../../three/animatedImage'
 import type { AnimFile } from '../../three/animation/bedrockAnim'
 import { anchorAll, bedrockModel, combineModels } from '../../three/bedrock'
 import { EffectPlayer, eventEffectIds, particleCues, type LoadedEffect } from '../../three/effects'
@@ -12,15 +13,17 @@ import { singleFrame, stackedFrames, type FrameLayout } from '../../three/rig'
 import { lunarHashOf } from '../lunar'
 import { buildPlayerEmote, loadWorn, type PlayerPart } from '../playerEmote'
 import { dressPlayer } from '../lunar/dress'
+import { takeCatalog } from '../catalogs'
+import { describe } from '../meta'
 import { simpleProvider } from '../simple'
 import type { DownloadFile, LoadedModel } from '../types'
-import { attachPoint, boneHidden, bonePaint, buildLabyCatalog, COSMETICS_INDEX, cosmeticUrl, EMOTES_INDEX, emoteUrl, LABY_CATEGORIES, labyEmoteSequence, labyStates, textureUrl, type LabyCosmetic, type LabyEmote, type LabyEntry, type LabyOptions } from './catalog'
+import { attachPoint, boneHidden, bonePaint, cosmeticUrl, emoteUrl, LABY_CATEGORIES, labyEmoteSequence, labyStates, textureUrl, type LabyCosmetic, type LabyEmote, type LabyEntry, type LabyOptions } from './catalog'
 
 /** Used by most animated textures: the index only names a pace that differs. */
 const FRAME_MS = 50
 const text = new TextDecoder()
 const json = async <T>(url: string) => JSON.parse(text.decode(await getPlainBuffer(url))) as T
-const image = async (buf: BlobPart) => createImageBitmap(new Blob([buf]))
+const image = decodeImage
 
 export function ratioFrames(bitmap: { width: number; height: number }, ratio: { width: number | string; height: number | string } | undefined, ms: number): FrameLayout {
   const n = ratio ? Math.round((bitmap.height * Number(ratio.width)) / (bitmap.width * Number(ratio.height))) : 1
@@ -187,9 +190,7 @@ async function download(wanted: [string, Promise<ArrayBuffer | undefined>][]): P
 }
 
 export const labyProvider = simpleProvider<LabyEntry>({
-  id: 'laby',
-  name: 'Laby Client',
-  about: { host: 'laby.net', owner: 'LabyMedia', credits: ['Models are Bedrock geometry from the LabyMod shop, shown with their default colours and textures.'] },
+  ...describe('laby'),
   categories: LABY_CATEGORIES,
   fields: [
     ['kind', 'Kind', 'multi'],
@@ -201,10 +202,7 @@ export const labyProvider = simpleProvider<LabyEntry>({
     ['draft', 'Draft', 'bool'],
     ['id', 'ID', 'number'],
   ],
-  async load() {
-    const [cosmetics, emotes] = await Promise.all([COSMETICS_INDEX, EMOTES_INDEX].map(async (url) => JSON.parse(text.decode(await getFreshBuffer(url)))))
-    return buildLabyCatalog(cosmetics, emotes)
-  },
+  load: () => takeCatalog('laby'),
   image: async (e) => {
     throw new Error(`${e.item.name} has no picture`)
   },

@@ -9,7 +9,7 @@ import { dialog } from '../../src/dialogs'
 import { stats } from '../../src/stats'
 import { installBitmapStubs } from '../helpers/bitmaps'
 import { installCdn } from '../helpers/cdnMock'
-import { $, $$, byText, mountApp, press, settle } from '../helpers/mount'
+import { $, $$, byText, loaded, mountApp, press, settle } from '../helpers/mount'
 import { FakeWebGLRenderer } from '../helpers/webgl'
 import { LUNAR_FULL } from '../fixtures/lunar'
 
@@ -36,7 +36,7 @@ beforeEach(() => {
 
 const open = async (path: string) => {
   const m = await mountApp(App, { path })
-  await settle(20)
+  await loaded()
   return m
 }
 const menu = () => $$('.side .p-menu-item-label').map((e) => e.textContent!.trim())

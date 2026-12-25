@@ -1,6 +1,7 @@
 // WebCodecs ImageDecoder in Chromium: animated images become a grid atlas with per-frame timing.
-import { describe, expect, it } from 'vitest'
-import { decodeFrames } from '../../src/three/animatedImage'
+import { describe, expect, it, vi } from 'vitest'
+import { decodeFrames, decodeImage } from '../../src/three/animatedImage'
+import { maskOf, readMask } from '../../src/three/alphaMask'
 import { animatedGif } from '../fixtures/images'
 
 function pixels(bitmap: ImageBitmap) {
@@ -45,6 +46,27 @@ describe('decodeFrames', () => {
     expect(d.layout.count).toBe(1)
     expect(d.bitmap.width).toBe(3)
     await expect(decodeFrames(new ArrayBuffer(8), 'image/webp')).rejects.toThrow()
+  })
+
+  it('comes with its alpha mask, so the page never reads the pixels back', async () => {
+    const c = new OffscreenCanvas(4, 2)
+    c.getContext('2d')!.fillRect(0, 0, 2, 2)
+    const image = await decodeImage(await (await c.convertToBlob({ type: 'image/png' })).arrayBuffer())
+    const read = vi.spyOn(OffscreenCanvasRenderingContext2D.prototype, 'getImageData')
+    const mask = maskOf(image)!
+    expect(read).not.toHaveBeenCalled()
+    expect([mask.w, mask.h, ...mask.alpha]).toEqual([4, 2, 255, 255, 0, 0, 255, 255, 0, 0])
+    expect(readMask(image)).toEqual(mask)
+    expect(read).toHaveBeenCalled()
+    read.mockRestore()
+  })
+
+  it('keeps the file usable: it is copied to the worker, not handed over', async () => {
+    const buf = animatedGif(4, 2, [RED, GREEN], [10, 10]).buffer as ArrayBuffer
+    const size = buf.byteLength
+    const all = await Promise.all(Array.from({ length: 9 }, () => decodeFrames(buf, 'image/gif')))
+    expect(all.map((d) => d.layout.count)).toEqual(Array(9).fill(2))
+    expect(buf.byteLength).toBe(size)
   })
 })
 

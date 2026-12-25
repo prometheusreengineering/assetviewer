@@ -43,6 +43,12 @@ export async function settle(ms = 0) {
   await flushPromises()
 }
 
+/** Waits for the page's code and catalog, which load on demand (their placeholders are gone). */
+export async function loaded() {
+  for (let i = 0; i < 200 && ($('.menu-wait, .wait, .main > .center') || !$('.main > *')); i++) await settle(10)
+  await settle(20)
+}
+
 /** Elements anywhere in the document (PrimeVue overlays teleport to body). */
 export const $ = <E extends Element = HTMLElement>(sel: string) => document.querySelector<E>(sel)
 export const $$ = <E extends Element = HTMLElement>(sel: string) => [...document.querySelectorAll<E>(sel)]

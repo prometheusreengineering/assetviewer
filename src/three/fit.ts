@@ -1,35 +1,8 @@
 import { Box3, Group, Mesh, Object3D, SkinnedMesh, Vector2, Vector3, type BufferAttribute, type BufferGeometry, type Texture } from 'three'
+import { maskOf } from './alphaMask'
 
 const _box = new Box3()
 const _p = new Vector3()
-
-interface AlphaMask {
-  w: number
-  h: number
-  data: Uint8ClampedArray
-}
-const masks = new WeakMap<object, AlphaMask | null>()
-/** The texture's alpha channel (at most 512 px a side), or null where pixels can't be read (Node, tests). */
-function alphaMask(tex: Texture): AlphaMask | null {
-  const img = tex.image as { width?: number; height?: number } | undefined
-  if (!img?.width || !img.height) return null
-  if (masks.has(img)) return masks.get(img)!
-  let mask: AlphaMask | null = null
-  try {
-    const k = Math.min(1, 512 / Math.max(img.width, img.height))
-    const w = Math.max(1, Math.round(img.width * k))
-    const h = Math.max(1, Math.round(img.height * k))
-    const g = new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true })
-    if (g && typeof g.getImageData === 'function') {
-      g.drawImage(img as CanvasImageSource, 0, 0, w, h)
-      mask = { w, h, data: g.getImageData(0, 0, w, h).data }
-    }
-  } catch {
-    mask = null
-  }
-  masks.set(img, mask)
-  return mask
-}
 
 /**
  * Bounds of the opaque part of a box mesh: each face is sampled over its texture and only texels that pass
@@ -43,7 +16,7 @@ function opaqueBox(mesh: Mesh, out: Box3): boolean {
   const uv = geo.getAttribute('uv') as BufferAttribute | undefined
   const index = geo.getIndex()
   if (!map || !uv || !index || geo.type !== 'BoxGeometry' || pos.count !== 24) return false
-  const mask = alphaMask(map)
+  const mask = maskOf(map.image as { width?: number; height?: number } | undefined)
   if (!mask) return false
   // Animated textures are grids of frames (see rig.ts): a texel counts if it is opaque in any of up to 16 of them.
   const cols = Math.max(1, Math.round(1 / map.repeat.x))
@@ -60,7 +33,7 @@ function opaqueBox(mesh: Mesh, out: Box3): boolean {
       const x = Math.min(mask.w - 1, Math.max(0, Math.floor(tu * mask.w)))
       const y = Math.min(mask.h - 1, Math.max(0, Math.floor((map.flipY ? 1 - tv : tv) * mask.h)))
       // the material's alpha test is 0.3
-      return mask.data[(y * mask.w + x) * 4 + 3]! >= 77
+      return mask.alpha[y * mask.w + x]! >= 77
     })
   const kept = new Set<number>()
   for (let i = 0; i < index.count; i++) kept.add(Math.floor(index.getX(i) / 4))

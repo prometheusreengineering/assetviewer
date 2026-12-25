@@ -13,6 +13,8 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!-- Most visits start at Lunar Client: be connected to its CDN before the code asks. -->
+    <link rel="preconnect" href="https://textures.lunarclientcdn.com" crossorigin />
     <link rel="canonical" href="https://assetviewer.prometheusreengineer.ing/" />
     <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
     <meta property="og:url" content="https://assetviewer.prometheusreengineer.ing/" />
@@ -46,9 +48,17 @@
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
       }
     </script>
+    <!-- The page's frame while the code downloads. Same sizes as ProviderView and same colours as style.css's tokens. -->
+    <style>
+      .boot { --b: #f8fafc; --l: #e2e8f0; --c: #fff; height: 100vh; display: flex; background: var(--b); }
+      .boot-side { width: 250px; padding: 0.75rem; box-sizing: border-box; border-right: 1px solid var(--l); }
+      .boot-side div { height: 60px; border: 1px solid var(--l); border-radius: 8px; background: var(--c); box-sizing: border-box; }
+      @media (prefers-color-scheme: dark) { .boot { --b: #09090b; --l: #27272a; --c: #18181b; } }
+      @media (max-width: 768px) { .boot { display: block; } .boot-side { width: 100%; padding: 0.5rem; border-right: 0; border-bottom: 1px solid var(--l); } .boot-side div { height: 45px; } }
+    </style>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app"><div class="boot" aria-hidden="true"><div class="boot-side"><div></div></div></div></div>
     <!-- Crawlers that don't run JavaScript still get a description of the site. -->
     <noscript>
       <h1>Asset Viewer</h1>

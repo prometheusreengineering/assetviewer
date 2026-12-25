@@ -6,7 +6,7 @@ import { connect, essentialProvider, forget } from '../../src/providers/essentia
 import { memorySource } from '../../src/providers/essential/localData'
 import { essentialFixture } from '../fixtures/essential'
 import { installBitmapStubs } from '../helpers/bitmaps'
-import { $, $$, byText, mountApp, settle } from '../helpers/mount'
+import { $, $$, byText, loaded, mountApp, settle } from '../helpers/mount'
 import { FakeWebGLRenderer } from '../helpers/webgl'
 
 vi.mock('three', async (orig) => {
@@ -26,7 +26,7 @@ beforeEach(async () => {
 describe('Essential setup', () => {
   it('shows the folder setup, then the catalog once the files are connected', async () => {
     const { router } = await mountApp(App, { path: '/essential/hat' })
-    await settle(20)
+    await loaded()
     expect($('.setup')).not.toBeNull()
     expect($$('.card')).toHaveLength(0)
     await connect({ dumps: memorySource(fx.dumps), cache: memorySource(fx.cache) })
@@ -41,7 +41,7 @@ describe('Essential setup', () => {
 
   it('the two folder fields connect the dumps and the cache (Chrome refuses AppData in its folder picker)', async () => {
     await mountApp(App, { path: '/essential/hat' })
-    await settle(20)
+    await loaded()
     expect($('.setup .path')!.textContent).toBe('%APPDATA%\\.minecraft\\prometheus\\essential\\dumps')
     // a folder pick: files with paths relative to the parent of the chosen folder
     const pick = (input: HTMLInputElement, folder: string, files: Record<string, Uint8Array | string>) => {
@@ -72,10 +72,8 @@ describe('Essential setup', () => {
   it('the modal offers the colour variants', async () => {
     await connect({ dumps: memorySource(fx.dumps), cache: memorySource(fx.cache) })
     await mountApp(App, { path: '/essential/hat?item=TEST_HAT' })
-    await settle(60)
-    const sel = $('.p-dialog .variant')
-    expect(sel).not.toBeNull()
-    expect(sel!.textContent).toContain('blue')
+    await loaded()
+    await vi.waitFor(() => expect($('.p-dialog .variant')?.textContent).toContain('blue'))
   })
 
   it('outfit builder: Essential emotes as poses, armor pieces and mode, and mutually exclusive slots', async () => {
@@ -84,7 +82,7 @@ describe('Essential setup', () => {
     const dress = vi.spyOn(essentialProvider, 'dressPlayer').mockImplementation(async () => blank())
     localStorage.removeItem('assetviewer.outfit.armor.essential')
     await mountApp(App, { path: '/essential/outfit?o=hat:TEST_HAT' })
-    await settle(30)
+    await loaded()
     // the pose picker lists Essential's emote category
     expect($('.controls .pose')).not.toBeNull()
     expect(dress).toHaveBeenLastCalledWith([essentialProvider.itemById!('TEST_HAT')], undefined, { armor: [], armorMode: 'armor' })

@@ -1,16 +1,26 @@
 <script setup lang="ts">
 import Button from 'primevue/button'
 import Chip from 'primevue/chip'
-import DatePicker from 'primevue/datepicker'
-import InputNumber from 'primevue/inputnumber'
 import InputText from 'primevue/inputtext'
-import MultiSelect from 'primevue/multiselect'
 import Popover from 'primevue/popover'
-import Select from 'primevue/select'
 import ToggleSwitch from 'primevue/toggleswitch'
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, ref, watch } from 'vue'
 import { OPS, toArray, type Rule, type SortKey } from '../filtering'
+import { lazy, whenIdle } from '../lazy'
 import type { FieldDef } from '../providers/types'
+
+// The editors in the popovers are most of PrimeVue's weight and rarely the first thing used.
+const editors = {
+  datePicker: () => import('primevue/datepicker'),
+  inputNumber: () => import('primevue/inputnumber'),
+  multiSelect: () => import('primevue/multiselect'),
+  select: () => import('primevue/select'),
+}
+const DatePicker = defineAsyncComponent(lazy(editors.datePicker))
+const InputNumber = defineAsyncComponent(lazy(editors.inputNumber))
+const MultiSelect = defineAsyncComponent(lazy(editors.multiSelect))
+const Select = defineAsyncComponent(lazy(editors.select))
+whenIdle(() => Object.values(editors).forEach((load) => void load().catch(() => {})))
 
 const props = defineProps<{ fields: FieldDef[]; measuring?: { done: number; total: number } }>()
 const search = defineModel<string>('search', { required: true })

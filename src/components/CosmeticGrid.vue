@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { CosmeticItem, CosmeticProvider } from '../providers/types'
+import { lazy, whenIdle } from '../lazy'
 import { ModelCache } from '../modelCache'
 import { skinName } from '../skin'
 import { SharedRenderer } from '../three/sharedRenderer'
@@ -11,8 +12,10 @@ import { GRID } from './gridContext'
 import CollectionPanel from './CollectionPanel.vue'
 import CosmeticCard from './CosmeticCard.vue'
 import CosmeticList from './CosmeticList.vue'
-import CosmeticModal from './CosmeticModal.vue'
-import CompareDialog from './CompareDialog.vue'
+
+// The windows are fetched once the grid is up, or right away when a link opens one.
+const CosmeticModal = defineAsyncComponent(lazy(() => import('./CosmeticModal.vue')))
+const CompareDialog = defineAsyncComponent(lazy(() => import('./CompareDialog.vue')))
 
 // selected: ids ticked; passes: scope ids passing the filter (scope = the selection if any, else all), null = no filter.
 const props = defineProps<{ provider: CosmeticProvider; items: CosmeticItem[]; cols: number; view?: 'grid' | 'list'; selected: Set<string>; passes: Set<string> | null }>()
@@ -42,12 +45,12 @@ const gridStyle = computed(() => ({
   gridTemplateColumns: `repeat(${props.cols}, minmax(0, 1fr))`,
   gridAutoRows: `${cardHeight.value}px`,
 }))
-/** The preview inside the card's 1px border, relative to what is scrolled into view. */
-function place(index: number) {
+/** The preview inside the card's 1px border, relative to what is in view when scrolled to `top`. */
+function place(index: number, top = rows.top.value) {
   const size = cardWidth.value - 2
   return {
     x: PAD + (index % props.cols) * (cardWidth.value + GAP) + 1,
-    y: PAD + Math.floor(index / props.cols) * (cardHeight.value + GAP) + 1 - (container.value?.scrollTop ?? 0),
+    y: PAD + Math.floor(index / props.cols) * (cardHeight.value + GAP) + 1 - top,
     width: size,
     height: size,
   }
@@ -96,6 +99,12 @@ function closeCompare() {
   router.replace({ query: rest })
 }
 
+// Mounted from the first use on (they animate their own closing).
+const usedModal = ref(false)
+const usedCompare = ref(false)
+watch(opened, (it) => it && (usedModal.value = true), { immediate: true })
+watch(cmpItems, (list) => list.length > 1 && (usedCompare.value = true), { immediate: true })
+
 // The window covers the grid: no point in animating behind it (a pinned one leaves the grid usable).
 const pinned = ref(false)
 watch([opened, cmpItems, pinned], () => renderer.setPaused((!!opened.value && !pinned.value) || cmpItems.value.length > 1), { immediate: true })
@@ -104,7 +113,13 @@ watch([opened, cmpItems, pinned], () => renderer.setPaused((!!opened.value && !p
 const grayOf = (id: string) =>
   props.selected.size > 0 ? !props.selected.has(id) || (!!props.passes && !props.passes.has(id)) : !!props.passes && !props.passes.has(id)
 
-onMounted(() => renderer.attach(container.value!))
+onMounted(() => {
+  renderer.attach(container.value!)
+  whenIdle(() => {
+    void import('./CosmeticModal.vue').catch(() => {})
+    void import('./CompareDialog.vue').catch(() => {})
+  })
+})
 onBeforeUnmount(() => {
   models.close()
   renderer.detach()
@@ -129,8 +144,8 @@ onBeforeUnmount(() => {
       />
     </div>
   </div>
-  <CompareDialog :provider="provider" :items="cmpItems" :visible="cmpItems.length > 1" @close="closeCompare" />
-  <CosmeticModal :provider="provider" :item="opened" @close="close" @pin="(v: boolean) => (pinned = v)" />
+  <CompareDialog v-if="usedCompare" :provider="provider" :items="cmpItems" :visible="cmpItems.length > 1" @close="closeCompare" />
+  <CosmeticModal v-if="usedModal" :provider="provider" :item="opened" @close="close" @pin="(v: boolean) => (pinned = v)" />
   <CollectionPanel ref="panel" :provider="provider.id" @open="(id) => (panelFor = id)" />
 </template>
 

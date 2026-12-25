@@ -4,7 +4,7 @@ import App from '../../src/App.vue'
 import { stats } from '../../src/stats'
 import { installBitmapStubs } from '../helpers/bitmaps'
 import { installDawnCdn } from '../helpers/cdnMock'
-import { $, $$, mountApp, settle } from '../helpers/mount'
+import { $, $$, loaded, mountApp, settle } from '../helpers/mount'
 import { FakeWebGLRenderer } from '../helpers/webgl'
 import { DAWN_FILES } from '../fixtures/dawn'
 
@@ -26,7 +26,7 @@ beforeEach(() => {
 
 const open = async (path: string) => {
   const m = await mountApp(App, { path })
-  await settle(20)
+  await loaded()
   return m
 }
 const menu = () => $$('.side .p-menu-item-label').map((e) => e.textContent!.trim())

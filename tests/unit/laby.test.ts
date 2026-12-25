@@ -111,6 +111,8 @@ describe('Laby catalog', () => {
   })
   it('keeps cosmetics and emotes of the same number apart', () => {
     const { entries } = buildLabyCatalog({ cosmetics: [c(2)] }, { emotes: { 2: { id: 2, name: 'Wave' } } })
+    // plain data: a worker posts it
+    expect(structuredClone(entries)).toEqual(entries)
     expect(entries.map((e) => e.item.id)).toEqual(['c2', 'e2'])
   })
   it('hides layers of other textures, arms and sides', () => {

@@ -1,18 +1,21 @@
 import { unzipSync } from 'fflate'
 import { Group, type Object3D } from 'three'
-import { getFreshBuffer, getUrlBuffer } from '../../cdn'
+import { getUrlBuffer } from '../../cdn'
+import { decodeImage } from '../../three/animatedImage'
 import { normalizeAnims, type AnimFile } from '../../three/animation/bedrockAnim'
 import { anchorAll, anchorLegs, bedrockModel, stackOf, type Part } from '../../three/bedrock'
 import { addGlowLayer } from '../../three/glow'
 import type { GeoFile } from '../../three/geoModel'
 import type { Paint } from '../../three/paint'
 import { buildRig, finish } from '../../three/rig'
+import { takeCatalog } from '../catalogs'
+import { describe } from '../meta'
 import { simpleProvider, urlCache } from '../simple'
 import type { DownloadFile, LoadedModel } from '../types'
 import { lunarHashOf } from '../lunar'
 import { buildPlayerEmote, loadWorn, type PlayerPart } from '../playerEmote'
 import { dressPlayer } from '../lunar/dress'
-import { buildPolyCatalog, INDEX_URL, POLY_CATEGORIES, type PolyEntry, type PolyFile, type PolyVariant } from './catalog'
+import { POLY_CATEGORIES, type PolyEntry, type PolyFile, type PolyVariant } from './catalog'
 
 /** PolyPlus steps texture sheets every 0.2 s, cape sheets every 0.1 s unless the file name says otherwise. */
 const SHEET_MS = 200
@@ -33,7 +36,7 @@ export function readBundle(url: string, buf: ArrayBuffer): Map<string, Uint8Arra
   return out
 }
 const loadBundle = async (f: PolyFile) => readBundle(f.url, await getUrlBuffer(f.url))
-const bitmap = (data: Uint8Array) => createImageBitmap(new Blob([data.slice()], { type: 'image/png' }))
+const bitmap = (data: Uint8Array) => decodeImage(data.slice().buffer as ArrayBuffer)
 const find = (files: Map<string, Uint8Array>, test: (name: string) => boolean) => [...files].find(([n]) => test(n.toLowerCase()))
 const json = <T>(data: Uint8Array) => JSON.parse(text.decode(data)) as T
 
@@ -233,17 +236,13 @@ async function sources(e: PolyEntry): Promise<DownloadFile[]> {
 }
 
 export const polyplusProvider = simpleProvider<PolyEntry>({
-  id: 'polyplus',
-  name: 'PolyPlus',
-  about: { host: 'plus.polyfrost.org', owner: 'Polyfrost', credits: ['Models are Bedrock geometry; covers and textures come from the PolyPlus catalog.'] },
+  ...describe('polyplus'),
   categories: POLY_CATEGORIES,
   fields: [
     ['variants', 'Variants', 'number'],
     ['variantNames', 'Variant names', 'text'],
   ],
-  async load() {
-    return buildPolyCatalog(JSON.parse(text.decode(await getFreshBuffer(INDEX_URL))))
-  },
+  load: () => takeCatalog('polyplus'),
   image: (e) => covers.get(e.variants[0]!.cover!),
   model: (e, o) => (e.type === 'emote' ? emoteModel(e) : model(e, o)),
   sources,

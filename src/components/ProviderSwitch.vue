@@ -1,22 +1,25 @@
 <script setup lang="ts">
 import Popover from 'primevue/popover'
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { providers } from '../providers'
+import { loadProvider } from '../providers'
+import { saveData } from '../lazy'
+import { PROVIDERS } from '../providers/meta'
 
 const props = defineProps<{ provider: string }>()
 const router = useRouter()
 const pop = ref<InstanceType<typeof Popover>>()
 
-const options = [
-  { id: 'lunar', label: providers.lunar!.name, desc: 'Cosmetics, emotes and resources from the Lunar Client CDN' },
-  { id: 'dawn', label: providers.dawn!.name, desc: 'Cosmetics from the Dawn Client asset CDN' },
-  { id: 'essential', label: providers.essential!.name, desc: 'Cosmetics from your own files' },
-  { id: 'polyplus', label: providers.polyplus!.name, desc: 'Cosmetics and emotes from the PolyPlus catalog' },
-  { id: 'laby', label: providers.laby!.name, desc: 'Cosmetics and emotes from the LABY.net catalog' },
-  { id: 'badlion', label: providers.badlion!.name, desc: 'Cosmetics from your own files' },
-]
+const options = Object.values(PROVIDERS)
 const current = computed(() => options.find((o) => o.id === props.provider) ?? options[0]!)
+// Pointing at a provider for a moment starts its download, so the click finds it ready.
+let timer: ReturnType<typeof setTimeout> | undefined
+const cancel = () => clearTimeout(timer)
+function soon(id: string) {
+  cancel()
+  if (!saveData()) timer = setTimeout(() => void loadProvider(id).catch(() => {}), 80)
+}
+onBeforeUnmount(cancel)
 function pick(id: string) {
   pop.value?.hide()
   if (id !== props.provider) router.push('/' + id)
@@ -26,13 +29,13 @@ function pick(id: string) {
 <template>
   <div>
     <button class="switch" aria-haspopup="true" @click="(e) => pop?.toggle(e)">
-      <span class="txt"><strong>{{ current.label }}</strong></span>
+      <span class="txt"><strong>{{ current.name }}</strong></span>
       <i class="pi pi-chevron-down" />
     </button>
     <Popover ref="pop">
       <div class="opts">
-        <button v-for="o in options" :key="o.id" class="opt" :class="{ on: o.id === provider }" @click="pick(o.id)">
-          <span class="txt"><strong>{{ o.label }}</strong><small>{{ o.desc }}</small></span>
+        <button v-for="o in options" :key="o.id" class="opt" :class="{ on: o.id === provider }" @click="pick(o.id)" @pointerenter="soon(o.id)" @pointerleave="cancel">
+          <span class="txt"><strong>{{ o.name }}</strong><small>{{ o.desc }}</small></span>
           <i v-if="o.id === provider" class="pi pi-check" />
         </button>
       </div>
