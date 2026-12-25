@@ -64,7 +64,7 @@ export const REGISTRY = {
   CAPE: [{ cosmeticId: 1, name: 'Test Cloak' }, { cosmeticId: 2, name: 'Test Heavy Cloak', modelName: 'heavy' }],
   WINGS: [{ cosmeticId: 1, name: 'Test Wings', modelName: 'test_wings' }, { cosmeticId: 2, name: 'Test Dragon' }],
   SWORD: [{ cosmeticId: 1, name: 'Test Sword', modelName: 'test_sword' }],
-  SHIELD: [{ cosmeticId: 1, name: 'Test Shield', modelName: 'test_shield' }],
+  SHIELD: [{ cosmeticId: 1, name: 'Sample Shield', modelName: 'test_shield' }],
   BOOTS: [{ cosmeticId: 1, name: 'Test Boots', modelName: 'test_boots' }],
   BACK: [{ cosmeticId: 1, name: 'Test Pack', modelName: 'test_pack' }],
   PET: [{ cosmeticId: 1, name: 'Test Pet', modelName: 'test_pet' }],
