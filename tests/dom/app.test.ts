@@ -204,7 +204,7 @@ describe('category grid', () => {
     press(byText('Compare', 'button'))
     await settle(20)
     expect(router.currentRoute.value.query.cmp).toBe('3,unlisted:cosmetics/cloaks/unl.webp')
-    expect($('.p-dialog-title')!.textContent).toBe('Compare 2 items')
+    await vi.waitFor(() => expect($('.p-dialog-title')?.textContent).toBe('Compare 2 items'))
   })
 
   it('Select all / Deselect all; changing category clears the selection', async () => {
@@ -237,13 +237,13 @@ describe('category grid', () => {
     press($$('.card')[0]!)
     await settle(30)
     expect(router.currentRoute.value.query.item).toBe('3')
-    expect($('.p-dialog-title')!.textContent).toBe('Blue Cloak')
+    await vi.waitFor(() => expect($('.p-dialog-title')?.textContent).toBe('Blue Cloak'))
     expect($('.info')!.textContent).toContain('Cloaks')
   })
 
   it('a deep link opens the modal directly', async () => {
     await open('/lunar/hat?item=1')
-    expect($('.p-dialog-title')!.textContent).toBe('Crown')
+    await vi.waitFor(() => expect($('.p-dialog-title')?.textContent).toBe('Crown'))
   })
 
   it('3D cards load their models through the shared renderer once visible', async () => {

@@ -43,7 +43,7 @@ describe('CompareDialog', () => {
     const provider = fakeProvider()
     await mountApp(CompareDialog, { props: { provider, items: [...two, ITEMS[2]!], visible: true } })
     await settle(30)
-    expect($('.p-dialog-title')!.textContent).toBe('Compare 3 items')
+    await vi.waitFor(() => expect($('.p-dialog-title')?.textContent).toBe('Compare 3 items'))
     expect(FakeWebGLRenderer.instances).toHaveLength(1)
     expect($$('.pane')).toHaveLength(3)
     expect($$('.pane .label').map((e) => e.textContent)).toEqual(['Model One', 'Image One', 'File One'])
@@ -112,16 +112,6 @@ describe('CosmeticGrid', () => {
     await wrapper.setProps({ items: many.slice(0, 5) })
     expect(names()).toHaveLength(5)
   })
-  it('holds the previews still behind a window', async () => {
-    const { router } = await mountApp(CosmeticGrid, { props: props() })
-    const r = FakeWebGLRenderer.instances[0]!
-    Object.defineProperties($('.grid-wrap')!, { clientWidth: { value: 900 }, clientHeight: { value: 600 } })
-    await router.push('/lunar/hat?item=f1')
-    await settle(60)
-    r.clear.mockClear()
-    await settle(80)
-    expect(r.clear).not.toHaveBeenCalled()
-  })
   it('list view', async () => {
     const { wrapper } = await mountApp(CosmeticGrid, { props: props({ view: 'list' }) })
     expect(wrapper.findAll('.row:not(.head)')).toHaveLength(4)
@@ -141,7 +131,7 @@ describe('CosmeticGrid', () => {
     await wrapper.findAll('.card')[1]!.trigger('click')
     await settle(30)
     expect(router.currentRoute.value.query).toEqual({ q: 'x', item: 'i1' })
-    expect($('.p-dialog-title')!.textContent).toBe('Image One')
+    await vi.waitFor(() => expect($('.p-dialog-title')?.textContent).toBe('Image One'))
     press($('.p-dialog-close-button'))
     await settle()
     expect(router.currentRoute.value.query).toEqual({ q: 'x' })
@@ -149,7 +139,7 @@ describe('CosmeticGrid', () => {
   it('?cmp= with 2+ known items opens the compare dialog', async () => {
     const { router } = await mountApp(CosmeticGrid, { props: props(), path: '/lunar/hat?cmp=m1,nope,i1' })
     await settle(30)
-    expect($('.p-dialog-title')!.textContent).toBe('Compare 2 items')
+    await vi.waitFor(() => expect($('.p-dialog-title')?.textContent).toBe('Compare 2 items'))
     press($('.p-dialog-close-button'))
     await settle()
     expect(router.currentRoute.value.query.cmp).toBeUndefined()

@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fitObject } from '../../src/three/fit'
 import { buildGeoRig, createMaterial, createTexture } from '../../src/three/geoModel'
 import { SharedRenderer } from '../../src/three/sharedRenderer'
+import { autoRotate } from '../../src/viewPrefs'
 import { Viewer } from '../../src/three/viewer'
 import { CROWN_GEO } from '../fixtures/lunar'
 import type { GeoFile } from '../../src/three/geoModel'
@@ -104,6 +105,32 @@ describe('SharedRenderer', () => {
     const m = new Mesh(new BoxGeometry(1.4, 1.4, 1.4), new MeshLambertMaterial({ color: 0xff2020 }))
     return m
   }
+
+  it('draws only when something changes: nothing runs for still models or behind a window', async () => {
+    const before = autoRotate.value
+    autoRotate.value = false
+    cleanup.push(() => (autoRotate.value = before))
+    const { sr, a, r } = grid()
+    const draws = async () => {
+      await new Promise((res) => setTimeout(res, 100)) // what was pending
+      const n = r.info.render.frame
+      await new Promise((res) => setTimeout(res, 300))
+      return r.info.render.frame - n
+    }
+    const slot = { el: a, object: cube(), still: true }
+    sr.add(slot)
+    expect(await draws()).toBe(0)
+    expect(r.info.render.frame).toBeGreaterThan(0)
+    const moving = { el: a, object: cube() }
+    sr.add(moving)
+    expect(await draws()).toBeGreaterThan(2)
+    sr.setPaused(true)
+    expect(await draws()).toBe(0)
+    sr.setPaused(false)
+    expect(await draws()).toBeGreaterThan(2)
+    sr.remove(moving)
+    expect(await draws()).toBe(0)
+  })
 
   it('viewers opened and closed one after another never cost the grid its context', () => {
     const { r } = grid()

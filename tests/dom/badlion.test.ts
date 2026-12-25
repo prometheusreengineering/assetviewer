@@ -4,7 +4,7 @@ import App from '../../src/App.vue'
 import { badlionProvider } from '../../src/providers/badlion'
 import { badlionJars, pickedFolder } from '../fixtures/badlion'
 import { installBitmapStubs } from '../helpers/bitmaps'
-import { $, $$, byText, mountApp, press, settle } from '../helpers/mount'
+import { $, $$, byText, loaded, mountApp, press, settle } from '../helpers/mount'
 import { FakeWebGLRenderer } from '../helpers/webgl'
 
 vi.mock('three', async (orig) => {
@@ -35,7 +35,7 @@ const names = async () => {
 describe('Badlion Client setup', () => {
   it('needs only the asset files; the dumps are optional', async () => {
     await mountApp(App, { path: '/badlion/hat' })
-    await settle(20)
+    await loaded()
     expect($('.setup h1')!.textContent).toBe('Badlion Client cosmetics from your own files')
     expect($$('.setup .path').map((e) => e.textContent)).toEqual(['%APPDATA%\\.minecraft\\assets\\blclient\\objects', '%APPDATA%\\.minecraft\\prometheus\\badlion\\dumps'])
     expect(go().hasAttribute('disabled')).toBe(true)
@@ -43,12 +43,12 @@ describe('Badlion Client setup', () => {
     expect(go().hasAttribute('disabled')).toBe(false)
     go().click()
     await settle(60)
-    expect($('.setup')).toBeNull()
+    await vi.waitFor(() => expect($('.setup')).toBeNull())
     expect(await names()).toEqual(['Lost Hat', 'Test Hat'])
   })
   it('takes the dumps too, and shows how big a kept copy would be', async () => {
     await mountApp(App, { path: '/badlion/hat' })
-    await settle(20)
+    await loaded()
     await pick(inputs()[0]!, pickedFolder('objects', badlionJars()))
     await pick(inputs()[1]!, pickedFolder('dumps', { 'HAT/2.json': JSON.stringify({ cosmeticId: 2, name: 'Found Hat' }) }))
     const remember = $<HTMLInputElement>('.setup .remember input')!
@@ -63,7 +63,7 @@ describe('Badlion Client setup', () => {
   })
   it('a wrong folder is explained in the panel', async () => {
     await mountApp(App, { path: '/badlion/hat' })
-    await settle(20)
+    await loaded()
     await pick(inputs()[0]!, [new File(['x'], 'notes.txt')])
     press(go())
     await settle(30)
