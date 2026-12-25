@@ -301,6 +301,22 @@ describe('All and collections', () => {
     expect($$('.by .what').map((e) => e.textContent)).toContain('Animated')
   })
 
+  it("a card says what the page leaves open: nothing in a category, the category in All, and what is worn", async () => {
+    useOutfit(lunarProvider).clear()
+    const { router } = await open('/lunar/cloak')
+    const subs = () => $$('.card .sub').map((e) => e.textContent)
+    expect(subs()).toEqual(['', '', ''])
+    await useOutfit(lunarProvider).wear(lunarProvider.items('cloak')[0]!)
+    await settle()
+    expect(subs()).toEqual(['Worn', '', ''])
+    await router.push('/lunar/everything')
+    await settle(20)
+    const sub = (name: string) => $$('.card').find((e) => e.getAttribute('aria-label') === name)!.querySelector('.sub')!
+    expect([...sub('Blue Cloak').children].map((e) => e.textContent)).toEqual(['Cloaks', 'Worn'])
+    expect($$('.side nav .pi')).toHaveLength(1) // only the fold of Resources
+    useOutfit(lunarProvider).clear()
+  })
+
   it('Only saved shows what is in a collection, and is part of the link', async () => {
     useCollections('lunar').toggle('fav', '3')
     const { router } = await open('/lunar/cloak')

@@ -3,7 +3,8 @@ import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { CosmeticItem, CosmeticProvider } from '../providers/types'
 import { lazy, whenIdle } from '../lazy'
-import { poseCategory } from '../outfit'
+import { poseCategory, useOutfit } from '../outfit'
+import { COLLECTION_PREFIX } from '../collections'
 import { useWide } from '../wide'
 import CardGrid from './CardGrid.vue'
 import CosmeticList from './CosmeticList.vue'
@@ -57,6 +58,10 @@ const covered = computed(() => comparing.value || (!!opened.value && (expanded.v
 // Gray: unselected while a selection exists; or in the scope (selected, or everything when nothing is selected) but failing the filter.
 const grayOf = (id: string) =>
   props.selected.size > 0 ? !props.selected.has(id) || (!!props.passes && !props.passes.has(id)) : !!props.passes && !props.passes.has(id)
+// Below a card's name, what the page it is on leaves open: the client among all providers, the category where they mix.
+const mixed = computed(() => route.params.category === 'everything' || String(route.params.category).startsWith(COLLECTION_PREFIX))
+const aboutOf = (it: CosmeticItem) => [it.fields.provider, mixed.value && it.fields.category].filter(Boolean).join(' · ')
+const worn = computed(() => useOutfit(props.provider).wornIds.value)
 // A page of emotes plays them on their cards.
 const live = computed(() => !!props.provider.dressPlayer && !!route.params.category && route.params.category === poseCategory(props.provider))
 
@@ -76,6 +81,7 @@ onMounted(() => {
     :cols="cols"
     :selected="selected"
     :gray-of="grayOf"
+    :about-of="aboutOf"
     :opened="opened?.id"
     :live="live"
     :list="view === 'list'"
@@ -84,7 +90,7 @@ onMounted(() => {
     @select="(id) => $emit('select', id)"
   >
     <template #default="{ scroller }">
-      <CosmeticList :items="items" :selected="selected" :gray-of="grayOf" :opened="opened?.id" :scroller="scroller" @open="openItem" @select="(id) => $emit('select', id)" />
+      <CosmeticList :items="items" :selected="selected" :gray-of="grayOf" :worn="worn" :clients="!!provider.sources" :opened="opened?.id" :scroller="scroller" @open="openItem" @select="(id) => $emit('select', id)" />
     </template>
   </CardGrid>
   <DetailsPanel v-if="usedPanel && !comparing" class="panel" :provider="provider" :item="opened" :sheet="!wide" @close="close" @expand="(v: boolean) => (expanded = v)" />

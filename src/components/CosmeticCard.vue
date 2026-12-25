@@ -19,8 +19,9 @@ import type { Slot } from '../three/sharedRenderer'
 
 // selected: ticked; gray: faded (unselected while a selection exists, or selected but filtered out); selecting: a selection exists.
 // opened: shown in the details panel; live: draw the model of an item that has an icon too (a page of emotes).
+// about: what the page itself doesn't say about the item (its client, its category).
 // plain: a card to pick from, without a checkbox and bookmark.
-const props = defineProps<{ provider: CosmeticProvider; item: CosmeticItem; index?: number; selected?: boolean; gray?: boolean; selecting?: boolean; opened?: boolean; live?: boolean; plain?: boolean }>()
+const props = defineProps<{ provider: CosmeticProvider; item: CosmeticItem; index?: number; selected?: boolean; gray?: boolean; selecting?: boolean; opened?: boolean; live?: boolean; plain?: boolean; about?: string }>()
 defineEmits<{ open: []; select: [] }>()
 
 const grid = inject(GRID)!
@@ -34,6 +35,7 @@ const saved = computed(() => useCollections(props.provider.id).of(props.item.id)
 const worn = computed(() => useOutfit(props.provider).wornIds.value.has(props.item.id))
 // An emote says how long it is once it plays.
 const seconds = ref(0)
+const info = computed(() => [props.about, seconds.value && `${seconds.value.toFixed(1)} s`].filter(Boolean).join(' · '))
 const drawn = ref(false)
 
 let slot: Slot | undefined
@@ -113,7 +115,7 @@ onBeforeUnmount(() => {
     </div>
     <div class="name" :title="item.name">{{ item.name }}</div>
     <template v-if="!plain">
-      <div class="sub" :class="{ worn }">{{ worn ? 'Worn' : seconds ? `${seconds.toFixed(1)} s` : (item.fields.provider ?? item.fields.category) }}</div>
+      <div class="sub"><span v-if="info" class="info">{{ info }}</span><span v-if="worn" class="worn">Worn</span></div>
       <div class="pick" :class="{ show: selecting || selected }" @click.stop>
         <input type="checkbox" class="tick" :checked="!!selected" :title="selected ? 'Deselect' : 'Select'" :aria-label="`Select ${item.name}`" @change="$emit('select')" />
       </div>
@@ -153,7 +155,10 @@ onBeforeUnmount(() => {
 .filetile .pi { font-size: 2.2rem; }
 /* CardGrid counts on these heights (NAME_REM, PLAIN_REM). */
 .name { height: 1.4rem; line-height: 1.4rem; padding: 0 0.8rem; font-size: 0.875rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sub { height: 1.7rem; line-height: 1.2rem; padding: 0 0.8rem; font-size: 0.775rem; color: var(--av-mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sub.worn { color: var(--p-primary-color); }
+.sub { display: flex; height: 1.7rem; line-height: 1.2rem; padding: 0 0.8rem; font-size: 0.775rem; color: var(--av-mute); white-space: nowrap; }
+/* On a narrow card the rest is cut short before this is. */
+.info { overflow: hidden; text-overflow: ellipsis; }
+.info + .worn::before { content: '·'; margin: 0 0.3em; color: var(--av-mute); }
+.worn { flex: none; color: var(--p-primary-color); }
 .plain .name { height: 1.9rem; font-size: 0.8rem; text-align: center; }
 </style>

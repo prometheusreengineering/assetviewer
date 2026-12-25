@@ -17,6 +17,7 @@ const props = defineProps<{
   cols: number
   selected?: Set<string>
   grayOf?: (id: string) => boolean
+  aboutOf?: (item: CosmeticItem) => string
   opened?: string
   live?: boolean
   plain?: boolean
@@ -104,6 +105,7 @@ onBeforeUnmount(() => {
         :opened="opened === it.id"
         :live="live"
         :plain="plain"
+        :about="aboutOf?.(it)"
         @open="$emit('open', it)"
         @select="$emit('select', it.id)"
       />
