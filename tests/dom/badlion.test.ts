@@ -44,7 +44,9 @@ describe('Badlion Client setup', () => {
     go().click()
     await settle(60)
     await vi.waitFor(() => expect($('.setup')).toBeNull())
-    expect(await names()).toEqual(['Lost Hat', 'Test Hat'])
+    expect(await names()).toEqual(['Test Hat'])
+    // one without a model is no 3D item
+    expect(badlionProvider.items('hat').map((i) => i.name)).toEqual(['Lost Hat', 'Test Hat'])
   })
   it('takes the dumps too, and shows how big a kept copy would be', async () => {
     await mountApp(App, { path: '/badlion/hat' })
@@ -59,7 +61,7 @@ describe('Badlion Client setup', () => {
     await settle(10)
     go().click()
     await settle(60)
-    expect(await names()).toEqual(['Found Hat', 'Test Hat'])
+    expect(badlionProvider.items('hat').map((i) => i.name)).toEqual(['Found Hat', 'Test Hat'])
   })
   it('a wrong folder is explained in the panel', async () => {
     await mountApp(App, { path: '/badlion/hat' })

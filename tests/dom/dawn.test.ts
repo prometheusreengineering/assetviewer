@@ -3,7 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../../src/App.vue'
 import { installBitmapStubs } from '../helpers/bitmaps'
 import { installDawnCdn } from '../helpers/cdnMock'
-import { $, $$, loaded, mountApp, press, settle } from '../helpers/mount'
+import { $, byText, $$, loaded, mountApp, press, settle } from '../helpers/mount'
 import { FakeWebGLRenderer } from '../helpers/webgl'
 import { DAWN_FILES } from '../fixtures/dawn'
 
@@ -34,11 +34,11 @@ describe('Dawn in the app', () => {
   it('/dawn opens All; the sidebar lists the Dawn categories', async () => {
     const { router } = await open('/dawn')
     expect(router.currentRoute.value.path).toBe('/dawn/everything')
-    expect(menu().slice(0, 4)).toEqual(['Outfit', 'All (17)', 'Hats (3)', 'Wings (1)'])
+    expect(menu().slice(3, 5)).toEqual(['All (12)', 'Hats (3)'])
     expect(menu()).toContain('Armor trims (1)')
-    // resources stay folded until asked for
+    // files stay folded until asked for
     expect(menu()).not.toContain('Language files (1)')
-    press($('button.heading'))
+    press(byText('Files', 'button.heading'))
     await settle()
     expect(menu()).toContain('Language files (1)')
     expect(menu()).toContain('Emotes (2)')

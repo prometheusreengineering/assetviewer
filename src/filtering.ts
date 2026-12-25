@@ -60,6 +60,8 @@ function lowerName(it: CosmeticItem): string {
 }
 /** One collator for all comparisons: localeCompare with options makes a new one each time. */
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
+/** The order items come in until a sort is chosen. */
+export const byName = (a: CosmeticItem, b: CosmeticItem) => collator.compare(a.name, b.name)
 
 export function matches(item: CosmeticItem, rule: Rule, type: FieldType): boolean {
   const v = valueOf(item, rule.field)

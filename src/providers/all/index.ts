@@ -1,7 +1,7 @@
 import { shallowRef } from 'vue'
 import type { Morph } from '../lunar/emotes'
 import { loadProvider } from '../index'
-import { mergeFields } from '../../filtering'
+import { byName, mergeFields } from '../../filtering'
 import { ALL, describe, PROVIDERS } from '../meta'
 import type { CategoryDef, CosmeticItem, CosmeticProvider, FieldDef, ProviderSource } from '../types'
 
@@ -56,6 +56,7 @@ function combine() {
   items = []
   categories = new Map()
   byId = new Map()
+  const shown = new Set<string>()
   for (const provider of included) {
     const defs = new Set<string>()
     for (const def of provider.categories()) {
@@ -71,11 +72,16 @@ function combine() {
       items.push(w)
       byId.set(w.id, w)
       // Some files belong to no category of their provider's menu; they are only among everything.
-      const c = defs.has(item.category) ? categories.get(w.category) : undefined
-      if (!c) continue
-      c.def.count++
-      c.items.push(w)
+      if (defs.has(item.category)) shown.add(w.id)
     }
+  }
+  // By name, not one provider after the other.
+  items.sort(byName)
+  for (const w of items) {
+    const c = shown.has(w.id) ? categories.get(w.category) : undefined
+    if (!c) continue
+    c.def.count++
+    c.items.push(w)
   }
 }
 

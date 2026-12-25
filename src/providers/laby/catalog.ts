@@ -197,6 +197,7 @@ export const cosmeticUrl = (c: LabyCosmetic, file: string) => `${ASSETS}dl/cosme
 export const textureUrl = (t: { dir: string; uuid: string }) => `${ASSETS}dl/textures/${encodeURIComponent(t.dir)}/${t.uuid}`
 export const emoteUrl = (e: LabyEmote, file: string) => `${ASSETS}neo/emotes/${e.id}/${file}`
 
+// (a few drafts have no name: they go by their number)
 const listOf = <T>(v: Record<string, T> | T[] | undefined): T[] => (Array.isArray(v) ? v : Object.values(v ?? {}))
 
 export function buildLabyCatalog(
@@ -209,14 +210,14 @@ export function buildLabyCatalog(
     const fields: Record<string, FieldValue> = { id: c.id, kind: words(c.type), draft: !!c.draft, animatedTexture: !!c.frame_aspect_ratio, recolorable: options.colors.length > 0 }
     if (c.attached_to) fields.attachedTo = words(c.attached_to)
     if (c.position) fields.position = words(c.position)
-    entries.push({ cosmetic: c, options, wearable: true, item: { id: `c${c.id}`, name: c.name, category: categoryOf(c), render: '3d', fields } })
+    entries.push({ cosmetic: c, options, wearable: true, item: { id: `c${c.id}`, name: c.name?.trim() || `Cosmetic ${c.id}`, category: categoryOf(c), render: '3d', fields } })
   }
   for (const e of listOf(emotes.emotes)) {
     entries.push({
       emote: e,
       options: defaultOptions({ id: e.id, type: 'COSMETIC', name: e.name }),
       wearable: false,
-      item: { id: `e${e.id}`, name: e.name, category: 'emotes', render: '3d', thumb: 'none', fields: { id: e.id, kind: 'Emote', draft: !!e.draft, props: !!e.props } },
+      item: { id: `e${e.id}`, name: e.name?.trim() || `Emote ${e.id}`, category: 'emotes', render: '3d', thumb: 'none', fields: { id: e.id, kind: 'Emote', draft: !!e.draft, props: !!e.props } },
     })
   }
   entries.sort((a, b) => a.item.name.localeCompare(b.item.name))

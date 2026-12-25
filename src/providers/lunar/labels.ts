@@ -1,4 +1,4 @@
-import { PREFIX, type LunarCatalog } from './catalog'
+import { humanize, PREFIX, type LunarCatalog } from './catalog'
 
 export const COSMETIC_LABELS: Record<string, [string, string]> = {
   hat: ['Hats', 'pi-crown'],
@@ -22,6 +22,7 @@ export const COSMETIC_LABELS: Record<string, [string, string]> = {
   shovel: ['Shovels', 'pi-wrench'],
   hand: ['Hand items', 'pi-hammer'],
   items: ['Items', 'pi-box'],
+  gadget: ['Gadgets', 'pi-cog'],
   emotes: ['Emotes', 'pi-video'],
 }
 
@@ -38,12 +39,15 @@ export const RESOURCE_LABELS: Record<string, [string, string]> = {
   data: ['Data & shaders', 'pi-code'],
 }
 
+/** A category Lunar Client adds before the viewer knows it goes by its id, written like the others. */
+export const categoryLabel = (id: string) => (COSMETIC_LABELS[id] ?? RESOURCE_LABELS[id])?.[0] ?? humanize(id)
+
 /** Fills the catalog-wide fields (id, size, path, folder, ...) used by the filter and sort bar. */
 export function enrich(c: LunarCatalog) {
   for (const e of c.entries) {
     const f = e.item.fields
     const cat = e.item.category
-    f.category = COSMETIC_LABELS[cat]?.[0] ?? RESOURCE_LABELS[cat]?.[0] ?? cat
+    f.category = categoryLabel(cat)
     if (e.kind === 'emote') {
       // Emotes span several shared files; path/size of the icon would mislead.
       f.type = '3D'

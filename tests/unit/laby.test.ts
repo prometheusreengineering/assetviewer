@@ -208,6 +208,10 @@ describe('Laby models', () => {
     expect(drawn().length).toBeGreaterThan(1)
     m.dispose()
   })
+  it('a nameless draft goes by its number', () => {
+    const { entries } = buildLabyCatalog({}, { emotes: [{ id: 7, name: '' }] })
+    expect(entries[0]!.item.name).toBe('Emote 7')
+  })
   it('hands out its catalog entry whole', async () => {
     expect(await lp.source!(item('c1'))).toEqual([{ title: 'Cosmetics catalog', data: expect.objectContaining({ id: 1, type: 'COSMETIC' }) }])
     expect(await lp.source!(item('e1'))).toEqual([{ title: 'Emotes catalog', data: expect.objectContaining({ id: 1 }) }])

@@ -13,11 +13,12 @@ import { LUNAR_INDEXES } from '../../config'
 import { takeCatalog } from '../catalogs'
 import { describe } from '../meta'
 import { fetchImageSize } from '../../dimensions'
+import { byName } from '../../filtering'
 import { formatBytes } from '../../format'
 import { dressPlayer, NECK, type Wearable } from './dress'
 import { emoteSources, loadEmote, loneEffects } from './emotes'
 import { humanize, PREFIX, RESOURCE_CATEGORIES, type LunarCatalog, type LunarEntry } from './catalog'
-import { COSMETIC_LABELS, RESOURCE_LABELS } from './labels'
+import { categoryLabel, COSMETIC_LABELS, RESOURCE_LABELS } from './labels'
 import { lunarSource, referencesIn } from './source'
 
 export { COSMETIC_LABELS, enrich, RESOURCE_LABELS } from './labels'
@@ -49,6 +50,8 @@ export function ownerOf(path: string): LunarEntry | undefined {
 
 let catalog: LunarCatalog | undefined
 let byId = new Map<string, LunarEntry>()
+/** The items by name. */
+let sorted: CosmeticItem[] = []
 let loading: Promise<void> | undefined
 let molangLib: Promise<FnLib> | undefined
 
@@ -436,6 +439,8 @@ export const lunarProvider: CosmeticProvider = {
       .then((c) => {
         catalog = c
         byId = new Map(c.entries.map((e) => [e.item.id, e]))
+        // (the catalog itself goes from new to old)
+        sorted = c.entries.map((e) => e.item).sort(byName)
         owners = folderSizes = undefined
       })
       .catch((err) => {
@@ -460,7 +465,7 @@ export const lunarProvider: CosmeticProvider = {
     const defs: CategoryDef[] = cosmetic.map((id) => ({
       id,
       count: counts.get(id)!,
-      label: COSMETIC_LABELS[id]?.[0] ?? id,
+      label: categoryLabel(id),
       icon: COSMETIC_LABELS[id]?.[1] ?? 'pi-box',
       group: 'Cosmetics (3D)',
     }))
@@ -523,7 +528,7 @@ export const lunarProvider: CosmeticProvider = {
     await Promise.all(Array.from({ length: 12 }, worker))
   },
 
-  items: (category) => catalog!.entries.filter((e) => category === EVERYTHING || e.item.category === category).map((e) => e.item),
+  items: (category) => sorted.filter((it) => category === EVERYTHING || it.category === category),
 
   async imageUrl(item) {
     const e = byId.get(item.id)!
@@ -674,7 +679,7 @@ export const lunarProvider: CosmeticProvider = {
     const yn = (v: unknown) => (v === undefined ? undefined : v ? 'Yes' : 'No')
     const rows: Record<string, string | undefined> = {
       Type: f.type === '3D' ? '3D model' : f.type === '2D' ? '2D image' : 'File',
-      Category: (COSMETIC_LABELS[item.category] ?? RESOURCE_LABELS[item.category])?.[0] ?? item.category,
+      Category: categoryLabel(item.category),
       'Drawn as': DRAWN[e.kind],
       'Shared model': e.kind === 'obj' ? e.modelKey : undefined,
       ID: f.id !== undefined ? String(f.id) : undefined,
