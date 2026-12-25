@@ -1,8 +1,8 @@
-import { ref } from 'vue'
+import { shallowRef } from 'vue'
 
 /** Cards ticked in the grid (ids, in pick order). Cleared when the category changes. */
 export const MAX_COMPARE = 4
-export const selection = ref<string[]>([])
+export const selection = shallowRef<string[]>([])
 
 export function toggleSelected(id: string) {
   const l = selection.value

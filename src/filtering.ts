@@ -51,6 +51,16 @@ export const valueOf = (item: CosmeticItem, key: string) => (key === 'name' ? it
 export const toArray = (v: unknown): string[] => (Array.isArray(v) ? v : v === undefined || v === null || v === '' ? [] : [String(v)])
 const DAY = 86_400_000
 
+// Searching runs on every keystroke, so the lowercase names are kept.
+const lower = new WeakMap<CosmeticItem, string>()
+function lowerName(it: CosmeticItem): string {
+  let s = lower.get(it)
+  if (s === undefined) lower.set(it, (s = it.name.toLowerCase()))
+  return s
+}
+/** One collator for all comparisons: localeCompare with options makes a new one each time. */
+const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
+
 export function matches(item: CosmeticItem, rule: Rule, type: FieldType): boolean {
   const v = valueOf(item, rule.field)
   switch (type) {
@@ -111,7 +121,7 @@ export function applyView(items: CosmeticItem[], search: string, rules: Rule[], 
   const by = new Map(defs.map((d) => [d.key, d]))
   const q = search.trim().toLowerCase()
   const active = rules.filter((r) => by.has(r.field))
-  let out = items.filter((it) => (!q || it.name.toLowerCase().includes(q)) && active.every((r) => matches(it, r, by.get(r.field)!.type)))
+  let out = q || active.length ? items.filter((it) => (!q || lowerName(it).includes(q)) && active.every((r) => matches(it, r, by.get(r.field)!.type))) : items
   const keys = sorts.filter((s) => by.has(s.field))
   if (keys.length) {
     const idx = new Map(out.map((it, i) => [it, i]))
@@ -124,7 +134,7 @@ export function applyView(items: CosmeticItem[], search: string, rules: Rule[], 
           if (a === b) continue
           if (a === undefined) return 1
           if (b === undefined) return -1
-          const c = typeof a === 'number' && typeof b === 'number' ? a - b : String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' })
+          const c = typeof a === 'number' && typeof b === 'number' ? a - b : collator.compare(String(a), String(b))
           if (c) return keys[i]!.dir === 'asc' ? c : -c
         }
         return idx.get(x.it)! - idx.get(y.it)!

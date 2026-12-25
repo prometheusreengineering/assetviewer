@@ -1,4 +1,4 @@
-import { effectScope, reactive, watch } from 'vue'
+import { computed, effectScope, reactive, watch, type ComputedRef } from 'vue'
 import { notify } from './dialogs'
 
 // Named lists of item ids per provider, saved in localStorage. "Favorites" always exists (id 'fav').
@@ -67,6 +67,25 @@ globalThis.addEventListener?.('storage', (e) => {
   }
 })
 
+// Item id -> the lists it is in, so every card on screen doesn't search every list.
+const indexes: Record<string, ComputedRef<Map<string, string[]>>> = {}
+const NONE: string[] = []
+function indexOf(provider: string) {
+  return (indexes[provider] ??= saving.run(() =>
+    computed(() => {
+      const out = new Map<string, string[]>()
+      for (const c of lists(provider)) {
+        for (const id of new Set(c.items)) {
+          const l = out.get(id)
+          if (l) l.push(c.id)
+          else out.set(id, [c.id])
+        }
+      }
+      return out
+    }),
+  )!)
+}
+
 const newId = () => Math.random().toString(36).slice(2, 8)
 const NOT_A_FILE = 'Not an Asset Viewer collections file'
 
@@ -99,7 +118,7 @@ export function useCollections(provider: string) {
     get,
     has: (listId: string, itemId: string) => !!get(listId)?.items.includes(itemId),
     /** Lists that contain the item. */
-    of: (itemId: string) => all().filter((c) => c.items.includes(itemId)).map((c) => c.id),
+    of: (itemId: string): readonly string[] => indexOf(provider).value.get(itemId) ?? NONE,
     toggle(listId: string, itemId: string) {
       const c = get(listId)
       if (!c) return
@@ -138,12 +157,10 @@ export function useCollections(provider: string) {
       let added = 0
       for (const { name, ids } of parseImport(text, provider)) {
         const target = all().find((x) => x.name === name) ?? create(name)
-        for (const id of ids) {
-          if (!target.items.includes(id)) {
-            target.items.push(id)
-            added++
-          }
-        }
+        const have = new Set(target.items)
+        const fresh = [...new Set(ids)].filter((id) => !have.has(id))
+        target.items = [...target.items, ...fresh]
+        added += fresh.length
       }
       return added
     },
