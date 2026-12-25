@@ -29,7 +29,7 @@ import { COLLECTION_PREFIX, FAV, mixesCategories, useCollections } from '../coll
 import { askConfirm, askText, notify } from '../dialogs'
 import { categoryText, clientText, itemText, localText, outfitText } from '../pageText'
 import { sectionsOf, type Section } from '../sections'
-import { itemPath } from '../share'
+import { canonicalPath } from '../share'
 import { itemSlugs } from '../slugs'
 import { clearSelection, MAX_COMPARE, selection, setSelection, toggleSelected } from '../selection'
 import type { CosmeticItem, FieldDef } from '../providers/types'
@@ -136,7 +136,7 @@ watchEffect(() => {
   const e = entryOf(category.value)
   const client = props.provider === ALL ? undefined : provider.value.name
   const all = local.value ? localText(provider.value.name) : clientText(client, entryOf('everything')?.count ?? 0)
-  const own = linked.value && itemPath(provider.value, linked.value)
+  const own = linked.value && canonicalPath(provider.value, linked.value)
   if (own) {
     const from = provider.value.origin?.(linked.value!).provider.name ?? provider.value.name
     return describePage(own, itemText(from, String(linked.value!.fields.category), linked.value!.name))

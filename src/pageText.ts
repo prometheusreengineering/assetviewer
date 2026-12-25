@@ -11,7 +11,7 @@ export const tabTitle = (title: string) => `${title} · ${SITE_NAME}`
 // Labels that are a place on the body, not a thing.
 const PLACES = /^(back|body|face|arms|shoulders|other)$/i
 /** "Hats" -> "hats", "Back" -> "back cosmetics". */
-export const things = (label: string) => (PLACES.test(label) ? `${label.toLowerCase()} cosmetics` : label.toLowerCase())
+export const things = (label: string) => (PLACES.test(label) ? `${label.toLowerCase()} cosmetics` : label.toLowerCase().replace('(2d)', '(2D)'))
 /** "Hats" -> "hat"; what comes in pairs stays as it is. */
 export function thing(label: string): string {
   const l = things(label)
