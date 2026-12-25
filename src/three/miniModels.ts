@@ -25,14 +25,14 @@ export class MiniModels {
   }
 
   /** Shows a model in `el`; `id` says which, so asking again for the same one changes nothing. */
-  async show(el: HTMLElement, id: string, load: () => Promise<LoadedModel>, first = false): Promise<boolean> {
+  async show(el: HTMLElement, id: string, load: () => Promise<LoadedModel>): Promise<boolean> {
     if (this.entries.get(el)?.id === id) return true
     this.hide(el)
     const entry: Entry = { id }
     this.entries.set(el, entry)
     const current = () => !this.closed && this.entries.get(el) === entry
     try {
-      const model = await this.queue(async () => (current() ? load() : undefined), () => (first ? 0 : 1))
+      const model = await this.queue(async () => (current() ? load() : undefined))
       if (!model) return false
       if (!current()) {
         model.dispose()

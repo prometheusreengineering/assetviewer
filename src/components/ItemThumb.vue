@@ -4,9 +4,8 @@ import { injectMinis } from '../minis'
 import type { CosmeticItem, CosmeticProvider, LoadedModel } from '../providers/types'
 
 // A small preview beside text: the turning model, or the flat image. An icon stands in until (or unless) there is one.
-// `first`: draw it before the others.
 // `model`: any other model in place of an item's (the dressed player).
-const props = defineProps<{ provider: CosmeticProvider; item?: CosmeticItem; icon?: string; first?: boolean; model?: { id: string; load: () => Promise<LoadedModel> } }>()
+const props = defineProps<{ provider: CosmeticProvider; item?: CosmeticItem; icon?: string; model?: { id: string; load: () => Promise<LoadedModel> } }>()
 const minis = injectMinis()
 const el = ref<HTMLElement>()
 const src = ref('')
@@ -21,7 +20,7 @@ async function show() {
   if (!el.value) return
   const model = props.model ?? (it?.render === '3d' && !it.thumb ? { id: `${props.provider.id}:${it.id}`, load: () => props.provider.loadModel(it) } : undefined)
   if (model && minis) {
-    const ok = await minis.show(el.value, model.id, model.load, props.first)
+    const ok = await minis.show(el.value, model.id, model.load)
     if (mine === turn) drawn.value = ok
     return
   }

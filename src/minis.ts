@@ -5,7 +5,7 @@ import type { MiniModels } from './three/miniModels'
 /** What an ItemThumb draws its model with. */
 export interface Minis {
   /** Resolves to whether the model is on screen; false keeps the icon. */
-  show(el: HTMLElement, id: string, load: () => Promise<LoadedModel>, first?: boolean): Promise<boolean>
+  show(el: HTMLElement, id: string, load: () => Promise<LoadedModel>): Promise<boolean>
   hide(el: HTMLElement): void
   invalidate(): void
 }
@@ -26,10 +26,10 @@ export function provideMinis(container: Ref<HTMLElement | undefined>, layer: Ref
     minis = undefined
   }
   const api: Minis = {
-    async show(el, id, load, first) {
+    async show(el, id, load) {
       try {
         const m = await (minis ??= start())
-        return !!m && el.isConnected && (await m.show(el, id, load, first))
+        return !!m && el.isConnected && (await m.show(el, id, load))
       } catch (e) {
         // No WebGL, or a tab from before a release: the icons do.
         console.warn('Small previews unavailable', e)
