@@ -90,7 +90,7 @@ export function skinBitmap(name = skinName.value.trim()): Promise<ImageBitmap> {
   if (!p) {
     p = (async () => {
       try {
-        const res = await fetch(`https://mc-heads.net/skin/${encodeURIComponent(name || STEVE)}`)
+        const res = await fetch(`https://mc-heads.net/skin/${encodeURIComponent(name || STEVE)}`, { signal: AbortSignal.timeout(15_000) })
         if (!res.ok) throw new Error(String(res.status))
         const img = await createImageBitmap(await res.blob())
         if (img.height >= 64) return name ? img : createImageBitmap(baseLayer(img))
