@@ -93,9 +93,13 @@ describe('app shell', () => {
 
   it('a search on the home page opens every client with it', async () => {
     const { router } = await open('/')
+    const label = () => $('.home .go span:not(.off)')!.textContent
+    expect(label()).toBe('Browse all')
     const input = $<HTMLInputElement>('.home .field input')!
     input.value = 'zzz'
     input.dispatchEvent(new Event('input'))
+    await settle()
+    expect(label()).toBe('Search')
     $('.home .field')!.dispatchEvent(new Event('submit', { cancelable: true }))
     await loaded()
     expect(router.currentRoute.value.fullPath).toBe('/all/everything?q=zzz')

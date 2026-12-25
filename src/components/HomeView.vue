@@ -29,7 +29,11 @@ onMounted(() => describePage('/'))
       <form class="field" role="search" @submit.prevent="search">
         <i class="pi pi-search" />
         <input v-model="text" type="search" enterkeyhint="search" placeholder="Try dragon" aria-label="Search every client" spellcheck="false" autocomplete="off" @focus.once="ready" />
-        <button type="submit" class="btn main big">Search</button>
+        <!-- Both labels are always there, one unseen, so the button keeps its width. -->
+        <button type="submit" class="btn main big go">
+          <span :class="{ off: text.trim() }">Browse all</span>
+          <span :class="{ off: !text.trim() }">Search</span>
+        </button>
       </form>
       <p class="lead">Six Minecraft clients in one 3D viewer. Or start with one of them:</p>
       <nav class="clients" aria-label="Clients">
@@ -113,4 +117,7 @@ dd { margin: 0; color: var(--av-mute); }
   .field .big { padding: 0 1.2rem; }
   .find .lead { margin-top: 2.5rem; }
 }
+.go { display: grid; justify-items: center; }
+.go span { grid-area: 1 / 1; }
+.go .off { visibility: hidden; }
 </style>
