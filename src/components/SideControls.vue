@@ -11,7 +11,7 @@ const applyPlayer = () => (skinName.value = player.value.trim())
 
 <template>
   <div class="controls">
-    <label class="entry player" title="Minecraft username: its skin is used on emotes and on the player (loaded from mc-heads.net). Empty = placeholder skin.">
+    <label class="entry player" title="Minecraft username: its skin is used on emotes and on the player (loaded from mc-heads.net). Empty = Steve.">
       <i class="pi pi-user" />
       <input v-model="player" placeholder="Player name" aria-label="Player name" spellcheck="false" autocomplete="off" @keyup.enter="applyPlayer" @blur="applyPlayer" />
     </label>
