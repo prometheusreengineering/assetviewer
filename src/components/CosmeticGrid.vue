@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import type { CosmeticItem, CosmeticProvider } from '../providers/types'
 import { lazy, whenIdle } from '../lazy'
 import { poseCategory, useOutfit } from '../outfit'
-import { COLLECTION_PREFIX } from '../collections'
+import { mixesCategories } from '../collections'
 import { useWide } from '../wide'
 import CardGrid from './CardGrid.vue'
 import CosmeticList from './CosmeticList.vue'
@@ -59,7 +59,7 @@ const covered = computed(() => comparing.value || (!!opened.value && (expanded.v
 const grayOf = (id: string) =>
   props.selected.size > 0 ? !props.selected.has(id) || (!!props.passes && !props.passes.has(id)) : !!props.passes && !props.passes.has(id)
 // Below a card's name, what the page it is on leaves open: the client among all providers, the category where they mix.
-const mixed = computed(() => route.params.category === 'everything' || String(route.params.category).startsWith(COLLECTION_PREFIX))
+const mixed = computed(() => mixesCategories(route.params.category))
 const aboutOf = (it: CosmeticItem) => [it.fields.provider, mixed.value && it.fields.category].filter(Boolean).join(' · ')
 const worn = computed(() => useOutfit(props.provider).wornIds.value)
 // A page of emotes plays them on their cards.
@@ -82,6 +82,7 @@ onMounted(() => {
     :selected="selected"
     :gray-of="grayOf"
     :about-of="aboutOf"
+    :brief="!mixed && !provider.sources"
     :opened="opened?.id"
     :live="live"
     :list="view === 'list'"

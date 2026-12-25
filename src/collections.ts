@@ -9,6 +9,8 @@ export interface Collection {
 }
 
 export const FAV = 'fav'
+/** Pages whose items are of several categories: All and the collections. */
+export const mixesCategories = (page: unknown) => page === 'everything' || String(page).startsWith(COLLECTION_PREFIX)
 export const COLLECTION_PREFIX = 'col-'
 const KEY_PREFIX = 'assetviewer.collections.'
 const key = (provider: string) => KEY_PREFIX + provider

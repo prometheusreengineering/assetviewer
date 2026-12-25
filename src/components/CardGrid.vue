@@ -21,6 +21,7 @@ const props = defineProps<{
   opened?: string
   live?: boolean
   plain?: boolean
+  brief?: boolean
   list?: boolean
   paused?: boolean
 }>()
@@ -34,12 +35,13 @@ const models = new ModelCache()
 // ---- layout: worked out here rather than measured, so only the rows in view are mounted ----
 /** Height of the lines under a card's preview (see CosmeticCard). */
 const NAME_REM = 3.1
+const BRIEF_REM = 2.6
 const PLAIN_REM = 1.9
 /** The hairline on a card's right and bottom. */
 const LINE = 1
-const nameHeight = (props.plain ? PLAIN_REM : NAME_REM) * rem()
+const nameHeight = computed(() => (props.plain ? PLAIN_REM : props.brief ? BRIEF_REM : NAME_REM) * rem())
 const cardWidth = computed(() => Math.max(1, rows.width.value / props.cols))
-const cardHeight = computed(() => cardWidth.value + nameHeight)
+const cardHeight = computed(() => cardWidth.value + nameHeight.value)
 const rowCount = computed(() => Math.ceil(props.items.length / props.cols))
 const rows = useVirtualRows(container, { rows: () => rowCount.value, height: () => cardHeight.value, before: 0 })
 const from = computed(() => rows.first.value * props.cols)
@@ -105,6 +107,7 @@ onBeforeUnmount(() => {
         :opened="opened === it.id"
         :live="live"
         :plain="plain"
+        :brief="brief"
         :about="aboutOf?.(it)"
         @open="$emit('open', it)"
         @select="$emit('select', it.id)"
