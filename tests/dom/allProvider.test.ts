@@ -31,7 +31,7 @@ beforeEach(async () => {
     lunar: stub('lunar', 'Lunar Client', [cat('hat', 'Hats'), cat('emotes', 'Emotes'), cat('badges', 'Badges', 'Resources (2D)')], [item('1', 'hat', 'Hats'), item('e', 'emotes', 'Emotes'), item('b', 'badges', 'Badges', { render: 'image' }), item('hidden', 'raw', 'Raw')]),
     dawn: stub('dawn', 'Dawn Client', [cat('hats', 'Hats'), cat('wings', 'Wings')], [item('1', 'hats', 'Hats'), item('w', 'wings', 'Wings')], { exclusions: async () => ['hats'] }),
     laby: stub('laby', 'Laby Client', [cat('emotes', 'Emotes', 'Emotes')], [item('e', 'emotes', 'Emotes')]),
-    essential: stub('essential', 'Essential Mod', [], [], { setup: { needed: () => true } as never }),
+    essential: stub('essential', 'Essential', [], [], { setup: { needed: () => true } as never }),
   }
   mocks.load.mockImplementation(async (id: string) => {
     if (!stubs[id]) throw new Error('offline')

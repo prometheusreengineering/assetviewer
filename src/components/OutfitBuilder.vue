@@ -258,7 +258,7 @@ provideMinis(slotsEl, slotsLayer)
               {{ p.label }}
             </button>
           </div>
-          <Select v-model="armorMode" :options="MODES" option-label="label" option-value="value" class="mode" :disabled="!armor.length" aria-label="Armor and cosmetics" title="Essential Mod's setting for cosmetics worn together with armor" />
+          <Select v-model="armorMode" :options="MODES" option-label="label" option-value="value" class="mode" :disabled="!armor.length" aria-label="Armor and cosmetics" title="Essential's setting for cosmetics worn together with armor" />
         </div>
       </div>
     </aside>

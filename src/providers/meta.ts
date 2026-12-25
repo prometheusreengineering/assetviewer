@@ -17,26 +17,26 @@ const list: ProviderMeta[] = [
   {
     id: ALL,
     name: 'All providers',
-    desc: 'Every provider in one place',
+    desc: 'Cosmetics and emotes from every provider',
     about: { host: "each provider's own servers and your own files", owner: 'any of these clients and mods or their makers' },
   },
   {
     id: 'lunar',
     name: 'Lunar Client',
-    desc: 'Cosmetics, emotes and resources from the Lunar Client CDN',
+    desc: 'Cosmetics and emotes from the Lunar Client catalog',
     about: { host: 'textures.lunarclientcdn.com', owner: 'Lunar Client or Moonsworth' },
   },
   {
     id: 'dawn',
     name: 'Dawn Client',
-    desc: 'Cosmetics from the Dawn Client asset CDN',
+    desc: 'Cosmetics and emotes from the Dawn Client catalog',
     about: { host: 'assets.dawn.gg', owner: 'Dawn Client' },
   },
   {
     id: 'essential',
-    name: 'Essential Mod',
-    desc: 'Cosmetics from your own files',
-    about: { host: 'your own Essential Mod files (nothing is hosted here)', owner: 'Essential Mod or ModCore' },
+    name: 'Essential',
+    desc: 'Cosmetics and emotes from your own files',
+    about: { host: 'your own Essential files (nothing is hosted here)', owner: 'Essential or ModCore' },
     local: true,
   },
   {
@@ -48,7 +48,7 @@ const list: ProviderMeta[] = [
   {
     id: 'laby',
     name: 'Laby Client',
-    desc: 'Cosmetics and emotes from the LABY.net catalog',
+    desc: 'Cosmetics and emotes from the Laby Client catalog',
     about: { host: 'laby.net', owner: 'LabyMedia' },
   },
   {

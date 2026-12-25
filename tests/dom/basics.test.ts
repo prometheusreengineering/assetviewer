@@ -99,7 +99,7 @@ describe('ProviderSwitch', () => {
     await wrapper.find('.switch').trigger('click')
     await settle()
     const opts = $$('.opt')
-    expect(opts.map((o) => o.querySelector('strong')!.textContent)).toEqual(['All providers', 'Lunar Client', 'Dawn Client', 'Essential Mod', 'PolyPlus', 'Laby Client', 'Badlion Client'])
+    expect(opts.map((o) => o.querySelector('strong')!.textContent)).toEqual(['All providers', 'Lunar Client', 'Dawn Client', 'Essential', 'PolyPlus', 'Laby Client', 'Badlion Client'])
     expect(opts[1]!.classList.contains('on')).toBe(true)
     opts[2]!.click()
     await settle()
@@ -125,7 +125,7 @@ describe('HomeView / ControlsHelp', () => {
   it('home says who it is not affiliated with, where things come from and links the project', async () => {
     const { wrapper } = await mountApp(HomeView, { path: '/essential' })
     const foot = wrapper.find('.foot').text()
-    expect(foot).toContain('Not affiliated with Lunar Client, Moonsworth, Dawn Client, Essential Mod, ModCore, Polyfrost, LabyMedia or Badlion.')
+    expect(foot).toContain('Not affiliated with Lunar Client, Moonsworth, Dawn Client, Essential, ModCore, Polyfrost, LabyMedia or Badlion.')
     expect(foot).toContain('textures.lunarclientcdn.com, assets.dawn.gg, plus.polyfrost.org and laby.net')
     expect(wrapper.find('.go').attributes('href')).toBe('/all')
     expect(wrapper.findAll('a').map((a) => a.attributes('href'))).toContain('https://github.com/prometheusreengineering/assetviewer')

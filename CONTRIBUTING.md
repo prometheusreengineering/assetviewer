@@ -7,7 +7,7 @@ Please use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/
 ## Code Contributions
 
 The viewer is Vue 3, Vite, PrimeVue and three.js, and runs entirely in the browser. Each cosmetic provider (Lunar
-Client, Dawn Client, Essential Mod, PolyPlus, Laby Client, Badlion Client) is a `CosmeticProvider` under `src/providers/`; the 3D side (Bedrock geometry and
+Client, Dawn Client, Essential, PolyPlus, Laby Client, Badlion Client) is a `CosmeticProvider` under `src/providers/`; the 3D side (Bedrock geometry and
 animations, emotes, particles, the player) is under `src/three/`. [CLAUDE.md](CLAUDE.md) has the details, including
 the formats each provider's files use.
 
@@ -53,7 +53,7 @@ ran.
 
 ### Rules
 
-- **Never commit or deploy anything of Essential Mod's or Badlion Client's**: catalogs, asset files, file hashes or
+- **Never commit or deploy anything of Essential's or Badlion Client's**: catalogs, asset files, file hashes or
   asset URLs. The viewer reads them only from the user's own disk. Test fixtures are made up.
 - **Get CDN bytes through `src/cdn.ts`** (Cache Storage), never with a direct `<img src>` or `fetch(url)`.
 - Anything new loaded from elsewhere must fit the site's CSP in `public/_headers`; check with `npx wrangler@4 dev`,

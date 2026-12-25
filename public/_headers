@@ -2,7 +2,7 @@
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 
-# connect-src allows any https host: Essential Mod files missing from the viewer's cache are downloaded from the URLs in their own dumps.
+# connect-src allows any https host: Essential files missing from the viewer's cache are downloaded from the URLs in their own dumps.
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
