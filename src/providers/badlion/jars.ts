@@ -53,7 +53,16 @@ export async function readEntry(e: JarEntry): Promise<Uint8Array> {
   if (buf.byteLength < 30 || v.getUint32(0, true) !== 0x04034b50) throw new Error('damaged archive')
   const at = 30 + v.getUint16(26, true) + v.getUint16(28, true)
   const data = new Uint8Array(buf, at, Math.min(e.size, buf.byteLength - at))
-  return e.deflated ? inflateSync(data) : data
+  if (!e.deflated) return data
+  // The browser's own unpacking runs off the main thread.
+  if (typeof DecompressionStream === 'undefined') return inflateSync(data)
+  const unpack = new DecompressionStream('deflate-raw')
+  const out = new Response(unpack.readable).arrayBuffer()
+  const writer = unpack.writable.getWriter()
+  // Damaged data fails both ends; the reading one reports it.
+  writer.write(data).catch(() => {})
+  writer.close().catch(() => {})
+  return new Uint8Array(await out)
 }
 
 /**

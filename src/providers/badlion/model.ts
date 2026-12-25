@@ -55,6 +55,22 @@ interface Shape {
   object: Object3D
   pose?(anim: Md5Anim | undefined, s: number): void
 }
+/** Parsed OBJ files, the last ones used: hundreds of items share a few models. */
+const parsed = new Map<string, { text: string; object: Object3D }>()
+const KEEP_PARSED = 40
+function parseObj(path: string, text: string): Object3D {
+  let hit = parsed.get(path)
+  // An object with line elements would be drawn as lines altogether.
+  if (hit?.text !== text) hit = { text, object: new OBJLoader().parse(text.replace(/^l .*$/gm, '')) }
+  parsed.delete(path)
+  parsed.set(path, hit!)
+  if (parsed.size > KEEP_PARSED) parsed.delete(parsed.keys().next().value!)
+  // Every user disposes of its own geometry.
+  const copy = hit!.object.clone()
+  copy.traverse((o) => o instanceof Mesh && (o.geometry = o.geometry.clone()))
+  return copy
+}
+
 /** Parsed once, built as often as it is drawn (both wings). */
 function shapeOf(path: string, text: string, def: ModelDef): (material: MeshLambertMaterial) => Shape {
   if (path.endsWith('.md5mesh')) {
@@ -62,8 +78,7 @@ function shapeOf(path: string, text: string, def: ModelDef): (material: MeshLamb
     return (material) => buildMd5(mesh, material)
   }
   return (material) => {
-    // An object with line elements would be drawn as lines altogether.
-    const object = new OBJLoader().parse(text.replace(/^l .*$/gm, ''))
+    const object = parseObj(path, text)
     object.traverse((o) => {
       if (!(o instanceof Mesh)) return
       o.material = material

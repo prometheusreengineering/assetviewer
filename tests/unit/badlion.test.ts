@@ -20,6 +20,7 @@ vi.mock('idb-keyval', () => ({
   del: async (k: string) => void store.delete(k),
 }))
 
+const NATIVE = globalThis.DecompressionStream
 const JARS = badlionJars()
 const objects = () => pickedFolder('objects', JARS)
 const item = (id: string) => bp.itemById!(id)!
@@ -49,6 +50,19 @@ describe('jar reader', () => {
   it('refuses what is no ZIP, or damaged', async () => {
     await expect(readJar(new Blob(['hello']), () => true)).rejects.toThrow('not a ZIP')
     await expect(readEntry({ blob: new Blob(['x'.repeat(60)]), start: 0, end: 60, deflated: false, size: 5 })).rejects.toThrow('damaged')
+  })
+  it.each(['the browser', 'fflate'])('unpacks with %s, and reports damaged data', async (by) => {
+    if (by === 'fflate') vi.stubGlobal('DecompressionStream', undefined)
+    try {
+      const text = 'some text '.repeat(20000)
+      const e = (await readJar(blob(zipSync({ a: strToU8(text) }, { level: 6 })), () => true)).get('a')!
+      expect(new TextDecoder().decode(await readEntry(e))).toBe(text)
+      const bytes = new Uint8Array(await e.blob.arrayBuffer())
+      bytes.fill(0xff, 31, 31 + e.size)
+      await expect(readEntry({ ...e, blob: blob(bytes) })).rejects.toThrow()
+    } finally {
+      if (by === 'fflate') vi.stubGlobal('DecompressionStream', NATIVE)
+    }
   })
   it('packs the wanted files into one Blob and reads them back', async () => {
     const jar = await readJar(blob(JARS['data0.jar']!), (p) => p.endsWith('.obj'))
@@ -154,6 +168,16 @@ describe('provider', () => {
     const top = meshes(worn.object).filter((o) => up(o).includes('anchor_head'))
     expect(top).toHaveLength(3)
     expect(up(top[0]!)).toContain('head')
+  })
+  it('models from the same OBJ file never share what one of them changes or throws away', async () => {
+    const [a, b] = [await bp.loadModel(item('hat-1')), await bp.loadModel(item('hat-1'))]
+    const [ga, gb] = [a, b].map((m) => meshes(m.object).map((x) => x.geometry))
+    for (const g of ga!) expect(gb).not.toContain(g)
+    const before = [...gb![0]!.attributes.uv!.array]
+    ga![0]!.attributes.uv!.setX(0, 9)
+    a.dispose()
+    expect([...gb![0]!.attributes.uv!.array]).toEqual(before)
+    expect([...meshes((await bp.loadModel(item('hat-1'))).object)[0]!.geometry.attributes.uv!.array]).toEqual(before)
   })
   it('wings and boots come as a mirrored pair', async () => {
     for (const id of ['wings-1', 'boots-1']) {
