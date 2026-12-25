@@ -189,6 +189,20 @@ describe('other urls', () => {
     expect(fetch).toHaveBeenCalledTimes(1)
   })
 
+  it('checks a sha256 in the url the same way, and never keeps a plain url', async () => {
+    const { caches, store } = fakeCaches()
+    vi.stubGlobal('caches', caches)
+    vi.stubGlobal('fetch', vi.fn(async () => ok('poly')))
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const cdn = await load()
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('poly')))
+    const good = `/p.zip?h=${Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('')}`
+    await cdn.getUrlBuffer(good)
+    await cdn.getUrlBuffer(`/p.zip?h=${'0'.repeat(64)}`)
+    await cdn.getPlainBuffer('/plain.json')
+    await vi.waitFor(() => expect([...store.keys()]).toEqual([good]))
+  })
+
   it('getUrlBuffer only keeps bytes that match the sha1 in the url', async () => {
     const { caches, store } = fakeCaches()
     vi.stubGlobal('caches', caches)

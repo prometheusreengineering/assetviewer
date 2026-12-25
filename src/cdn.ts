@@ -42,12 +42,12 @@ async function fetchCached(url: string): Promise<ArrayBuffer> {
   return buf
 }
 
-/** True unless the URL names a sha1 (`?h=`) that the bytes don't have. */
+/** True unless the URL names a sha1 or sha256 (`?h=`) that the bytes don't have. */
 async function matchesUrlHash(url: string, buf: ArrayBuffer): Promise<boolean> {
-  const want = /[?&]h=([0-9a-f]{40})\b/.exec(url)?.[1]
+  const want = /[?&]h=([0-9a-f]{64}|[0-9a-f]{40})\b/.exec(url)?.[1]
   // crypto.subtle only exists on https and localhost.
   if (!want || !globalThis.crypto?.subtle) return true
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-1', buf))
+  const digest = new Uint8Array(await crypto.subtle.digest(want.length === 64 ? 'SHA-256' : 'SHA-1', buf))
   return Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('') === want
 }
 
@@ -80,6 +80,18 @@ export async function getFreshBuffer(url: string): Promise<ArrayBuffer> {
     if (hit) return hit.arrayBuffer()
     throw e
   }
+}
+
+/** A URL that can change without telling (no hash in it): the browser's own HTTP cache decides how long it lasts. */
+export function getPlainBuffer(url: string): Promise<ArrayBuffer> {
+  let p = inflight.get(url)
+  if (!p) {
+    p = fetchRetry(url)
+      .then((r) => r.arrayBuffer())
+      .finally(() => inflight.delete(url))
+    inflight.set(url, p)
+  }
+  return p
 }
 
 export const getIndexBuffer = (hash: string) => dedupe(indexUrl(hash))

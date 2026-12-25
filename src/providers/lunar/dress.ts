@@ -142,7 +142,7 @@ function attach(player: Player, scene: Group, object: Object3D, entry: Wearable)
     }
     matches.push([o, target, o.parent!.matrixWorld.clone()])
   })
-  for (const [o, target, parentWorld] of matches) socket(bone(target), o, target, parentWorld)
+  for (const [o, target, parentWorld] of matches) socket(bone(target), o, o.userData.ownSize ? undefined : target, parentWorld)
   if (matches.length) return
   // No biped bones: the model is in player space and follows the bone named by the gek.
   const attached = object.userData.attachedBone as string | undefined
