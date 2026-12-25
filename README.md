@@ -23,10 +23,11 @@ A feature-rich, unofficial and non-affiliated asset viewer for the cosmetic prov
   `cosmetic-cache`, and the viewer shows them with their glow, colour variants, sides, particles and emote sounds.
 - **Badlion Client cosmetics from your own game**: pick its `objects` folder and, if you have them, the dumps the
   Prometheus patch writes.
+- **All providers in one place**: browse every provider's hats, wings or emotes together, and mix them in one outfit.
 - **Everything in 3D**: hats, cloaks, wings, pets, suits, auras and more, with their animations, and emotes played on a
   player with their props and particles.
-- **On your own skin**: any Minecraft skin, wide or slim arms, one cosmetic at a time or a full outfit in the outfit
-  builder. Essential Mod outfits follow its own rules: items that can't be worn together, and parts hidden by other
+- **On your own skin**: any Minecraft skin, wide or slim arms, one cosmetic at a time or a full outfit, put
+  together while you browse or in the outfit builder. Essential Mod outfits follow its own rules: items that can't be worn together, and parts hidden by other
   cosmetics or by armor in any of its three armor modes.
 - **Find and share**: search, filter and sort on any field, and the page's URL keeps the view so you can share it.
 - **Collections, compare and export**: save cosmetics to lists, compare them side by side, and download their source
