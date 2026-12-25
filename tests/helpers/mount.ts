@@ -3,6 +3,7 @@ import { flushPromises, mount, type ComponentMountingOptions } from '@vue/test-u
 import PrimeVue from 'primevue/config'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import type { Component } from 'vue'
+import HomeView from '../../src/components/HomeView.vue'
 import ProviderView from '../../src/views/ProviderView.vue'
 
 /** The app's routes on an in-memory history. */
@@ -10,9 +11,10 @@ export function testRouter() {
   return createRouter({
     history: createMemoryHistory(),
     routes: [
-      { path: '/', redirect: '/lunar' },
+      { path: '/', component: HomeView },
+      { path: '/:provider(all|lunar|dawn|essential|polyplus|laby|badlion)/home', redirect: '/' },
       { path: '/:provider(all|lunar|dawn|essential|polyplus|laby|badlion)/:category?', component: ProviderView, props: true },
-      { path: '/:pathMatch(.*)*', redirect: '/lunar' },
+      { path: '/:pathMatch(.*)*', redirect: '/' },
     ],
   })
 }

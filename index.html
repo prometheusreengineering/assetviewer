@@ -47,16 +47,13 @@
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
       }
     </script>
-    <!-- The page's frame while the code downloads. Same sizes as ProviderView and same colours as style.css's tokens (dark: the default theme). -->
+    <!-- The page's colour while the code downloads, as in style.css (dark: the default theme). Home and the provider pages share no frame. -->
     <style>
-      .boot { --b: #000; --l: #23272f; --c: #0d0f13; height: 100vh; display: flex; background: var(--b); }
-      .boot-side { width: 244px; padding: 0.75rem; box-sizing: border-box; border-right: 1px solid var(--l); }
-      .boot-side div { height: 48px; border-radius: 12px; background: var(--c); box-sizing: border-box; }
-      @media (max-width: 768px) { .boot { display: block; } .boot-side { width: 100%; padding: 0.5rem; border-right: 0; border-bottom: 1px solid var(--l); } .boot-side div { height: 45px; } }
+      .boot { height: 100vh; background: #000; }
     </style>
   </head>
   <body>
-    <div id="app"><div class="boot" aria-hidden="true"><div class="boot-side"><div></div></div></div></div>
+    <div id="app"><div class="boot" aria-hidden="true"></div></div>
     <!-- Crawlers that don't run JavaScript still get a description of the site. -->
     <noscript>
       <h1>Asset Viewer</h1>

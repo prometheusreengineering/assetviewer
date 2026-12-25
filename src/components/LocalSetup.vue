@@ -88,7 +88,7 @@ async function copy(path: string) {
     <div class="rest">
       <div class="go">
         <button type="button" class="btn main big" :disabled="!ready || busy" @click="useFiles"><i v-if="busy" class="pi pi-spin pi-spinner" />Show my cosmetics</button>
-        <label class="remember" :title="`Keeps a copy of the chosen files in this browser's own storage (on this device only), so next time it opens by itself. Disconnect on the ${name} home page removes it.`">
+        <label class="remember" :title="`Keeps a copy of the chosen files in this browser's own storage (on this device only), so next time it opens by itself. Disconnect files, in ${name}'s menu, removes it.`">
           <Checkbox v-model="remember" binary />
           <span>Remember on this device<small v-if="copySize" class="size">keeps a copy of {{ formatBytes(copySize) }}</small></span>
         </label>

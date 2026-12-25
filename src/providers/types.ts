@@ -116,8 +116,8 @@ export interface CosmeticProvider {
   id: string
   name: string
   available: boolean
-  /** Where the assets are served from and who owns them (footer and home page). */
-  about?: { host: string; owner: string; credits?: string[] }
+  /** Where the assets are served from and who owns them (home page). */
+  about?: { host: string; owner: string }
   /** The viewer supplies the data (their own files); while `needed()`, a setup panel replaces the page. */
   setup?: LocalSetup
   load(): Promise<void>

@@ -4,15 +4,18 @@ export interface ProviderMeta {
   name: string
   /** One line for the provider switcher. */
   desc: string
-  /** Where the assets are served from and who owns them (footer and home page). */
-  about: { host: string; owner: string; credits?: string[] }
+  /** Where the assets are served from and who owns them (home page). */
+  about: { host: string; owner: string }
   /** Read from the viewer's own files, which they may have to connect first. */
   local?: boolean
 }
 
+/** The provider that has all the others in it. */
+export const ALL = 'all'
+
 const list: ProviderMeta[] = [
   {
-    id: 'all',
+    id: ALL,
     name: 'All providers',
     desc: 'Every provider in one place',
     about: { host: "each provider's own servers and your own files", owner: 'any of these clients and mods or their makers' },
@@ -21,13 +24,13 @@ const list: ProviderMeta[] = [
     id: 'lunar',
     name: 'Lunar Client',
     desc: 'Cosmetics, emotes and resources from the Lunar Client CDN',
-    about: { host: 'textures.lunarclientcdn.com', owner: 'Lunar Client or Moonsworth', credits: ["Emotes are stored in McHorse's Blockbuster model format."] },
+    about: { host: 'textures.lunarclientcdn.com', owner: 'Lunar Client or Moonsworth' },
   },
   {
     id: 'dawn',
     name: 'Dawn Client',
     desc: 'Cosmetics from the Dawn Client asset CDN',
-    about: { host: 'assets.dawn.gg', owner: 'Dawn Client', credits: ['Models are Bedrock geometry with GeckoLib animations; textures are animated WebP/AVIF.'] },
+    about: { host: 'assets.dawn.gg', owner: 'Dawn Client' },
   },
   {
     id: 'essential',
@@ -40,19 +43,19 @@ const list: ProviderMeta[] = [
     id: 'polyplus',
     name: 'PolyPlus',
     desc: 'Cosmetics and emotes from the PolyPlus catalog',
-    about: { host: 'plus.polyfrost.org', owner: 'Polyfrost', credits: ['Models are Bedrock geometry; covers and textures come from the PolyPlus catalog.'] },
+    about: { host: 'plus.polyfrost.org', owner: 'Polyfrost' },
   },
   {
     id: 'laby',
     name: 'Laby Client',
     desc: 'Cosmetics and emotes from the LABY.net catalog',
-    about: { host: 'laby.net', owner: 'LabyMedia', credits: ['Models are Bedrock geometry from the LabyMod shop, shown with their default colours and textures.'] },
+    about: { host: 'laby.net', owner: 'LabyMedia' },
   },
   {
     id: 'badlion',
     name: 'Badlion Client',
     desc: 'Cosmetics from your own files',
-    about: { host: 'your own game files', owner: 'Badlion', credits: ['Models, textures and names are read from the Badlion Client files on your own disk.'] },
+    about: { host: 'your own game files', owner: 'Badlion' },
     local: true,
   },
 ]

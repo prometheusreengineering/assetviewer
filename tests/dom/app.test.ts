@@ -1,13 +1,11 @@
 // The whole app (App + ProviderView + the real Lunar provider) on the fixture CDN.
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../../src/App.vue'
-import { LUNAR_INDEXES } from '../../src/config'
 import { lunarProvider } from '../../src/providers/lunar'
 import { clearSelection } from '../../src/selection'
 import { useCollections } from '../../src/collections'
 import { dialog } from '../../src/dialogs'
 import { useOutfit } from '../../src/outfit'
-import { stats } from '../../src/stats'
 import { installBitmapStubs } from '../helpers/bitmaps'
 import { installCdn } from '../helpers/cdnMock'
 import { $, $$, byText, loaded, mountApp, press, settle } from '../helpers/mount'
@@ -56,12 +54,11 @@ const cards = () => $$('.card .name').map((e) => e.textContent)
 const useLunarId = (name: string | null) => lunarProvider.items('hat').find((it) => it.name === name)!.id
 
 describe('app shell', () => {
-  it('/lunar goes home; the sidebar lists the outfit, All, cosmetics, folded resources, collections', async () => {
+  it('/lunar opens All; the sidebar lists the outfit, All, cosmetics, folded resources, collections', async () => {
     const { router } = await open('/lunar')
-    expect(router.currentRoute.value.path).toBe('/lunar/home')
-    expect($('.home h1')!.textContent).toBe('Asset Viewer')
+    expect(router.currentRoute.value.path).toBe('/lunar/everything')
     const m = menu()
-    expect(m.slice(0, 4)).toEqual(['Outfit', 'Home', 'All (47)', 'Hats (3)'])
+    expect(m.slice(0, 3)).toEqual(['Outfit', 'All (47)', 'Hats (3)'])
     expect(m.some((x) => x.startsWith('Badges'))).toBe(false)
     expect(m).toContain('Favorites (0)')
     expect(m).toContain('New collection')
@@ -70,24 +67,30 @@ describe('app shell', () => {
     await settle()
     expect(menu().some((x) => x.startsWith('Badges'))).toBe(true)
     expect(localStorage.getItem('assetviewer.resources')).toBe('1')
-    expect(document.title).toBe('Asset Viewer – Lunar Client cosmetics viewer')
+    expect(document.title).toBe('All · Lunar Client · Asset Viewer')
   })
 
-  it('footer: disclaimer, catalog stats with both index hashes, GitHub', async () => {
-    await open('/lunar/home')
-    expect(stats.value).toMatchObject({ name: 'Lunar Client', items: 47 })
-    const foot = $('.foot')!.textContent!
-    expect(foot).toContain('Not affiliated with Lunar Client')
-    expect(foot).toContain('47 items')
-    expect($$('.foot code').map((c) => c.textContent)).toEqual(LUNAR_INDEXES.map((h) => h.slice(0, 7)))
-    expect($('.foot a')!.getAttribute('href')).toBe('https://github.com/prometheusreengineering/assetviewer')
+  it('the home button leads to the one home page, and a provider picked there opens', async () => {
+    const { router } = await open('/lunar/hat')
+    press($('.home-link'))
+    await settle(20)
+    expect(router.currentRoute.value.path).toBe('/')
+    expect($('.side')).toBeNull()
+    expect($$('.home .cell strong').map((e) => e.textContent)).toEqual(['Lunar Client', 'Dawn Client', 'Essential Mod', 'PolyPlus', 'Laby Client', 'Badlion Client'])
+    press($$('.home .cell')[0])
+    await loaded()
+    expect(router.currentRoute.value.path).toBe('/lunar/everything')
+  })
+
+  it('links to the old home page of a provider go to the home page', async () => {
+    const { router } = await open('/dawn/home')
+    expect(router.currentRoute.value.path).toBe('/')
   })
 
   it('essential asks for the folder of the viewer first', async () => {
     await open('/essential')
     expect($('.setup h1')!.textContent).toBe('Essential Mod cosmetics from your own files')
     expect($('.setup')!.textContent).toContain('nothing is uploaded')
-    expect($('.foot .stats')!.textContent!.trim()).toBe('')
   })
 
   it('old all-files links redirect to everything', async () => {
@@ -99,8 +102,8 @@ describe('app shell', () => {
 describe('links and failures', () => {
   it('an unknown address goes to the app instead of a blank page', async () => {
     const { router } = await open('/nonsense')
-    expect(router.currentRoute.value.path).toBe('/lunar/home')
-    expect($('.side')).toBeTruthy()
+    expect(router.currentRoute.value.path).toBe('/')
+    expect($('.home h1')).toBeTruthy()
   })
 
   it('a malformed filter link is ignored and the items still show', async () => {
@@ -152,15 +155,6 @@ describe('links and failures', () => {
     expect(count()).toBe('1 item')
     // the unknown id is kept, in case it comes back
     expect(c.get('fav')!.items).toContain('no-such-item')
-  })
-
-  it('the footer drops the numbers of a provider that failed to load', async () => {
-    const { router } = await open('/lunar/home')
-    expect(stats.value?.name).toBe('Lunar Client')
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 404 })))
-    await router.push('/dawn/home')
-    await settle(20)
-    expect(stats.value).toBeUndefined()
   })
 })
 
@@ -324,7 +318,7 @@ describe('All and collections', () => {
   })
 
   it('new collection from the sidebar; rename; delete goes back to Favorites', async () => {
-    const { router } = await open('/lunar/home')
+    const { router } = await open('/lunar/hat')
     press(menuItem('New collection'))
     await settle()
     dialog.value!.resolve('Mine')

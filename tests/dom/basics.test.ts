@@ -122,23 +122,14 @@ describe('ProviderSwitch', () => {
 })
 
 describe('HomeView / ControlsHelp', () => {
-  it('home describes the provider and links the project', async () => {
-    const provider = { id: 'x', name: 'Dawn Client', available: true, about: { host: 'assets.example', owner: 'Dawn Client', credits: ['Thanks!'] } } as never
-    const { wrapper } = await mountApp(HomeView, { props: { provider } })
-    expect(wrapper.find('h1').text()).toBe('Asset Viewer')
-    expect(wrapper.find('.lead').text()).toContain('Dawn Client cosmetics')
-    expect(wrapper.text()).toContain('loaded from assets.example')
-    expect(wrapper.text()).toContain('not affiliated with Dawn Client')
-    expect(wrapper.text()).toContain('Thanks!')
+  it('home says who it is not affiliated with, where things come from and links the project', async () => {
+    const { wrapper } = await mountApp(HomeView, { path: '/essential' })
+    const foot = wrapper.find('.foot').text()
+    expect(foot).toContain('Not affiliated with Lunar Client, Moonsworth, Dawn Client, Essential Mod, ModCore, Polyfrost, LabyMedia or Badlion.')
+    expect(foot).toContain('textures.lunarclientcdn.com, assets.dawn.gg, plus.polyfrost.org and laby.net')
+    expect(wrapper.find('.go').attributes('href')).toBe('/all')
     expect(wrapper.findAll('a').map((a) => a.attributes('href'))).toContain('https://github.com/prometheusreengineering/assetviewer')
     expect(wrapper.findAll('a[target=_blank]').every((a) => a.attributes('rel') === 'noopener')).toBe(true)
-  })
-  it("describes where the items come from: a public CDN, or the viewer's own files", async () => {
-    const cdn = await mountApp(HomeView, { props: { provider: { id: 'x', name: 'Dawn Client', available: true } as never } })
-    expect(cdn.wrapper.find('.lead').text()).toContain('public asset CDN')
-    const own = await mountApp(HomeView, { props: { provider: { id: 'y', name: 'Essential Mod', available: true, setup: { needed: () => false } } as never } })
-    expect(own.wrapper.find('.lead').text()).toContain('your own game files')
-    expect(own.wrapper.find('.lead').text()).not.toContain('CDN')
   })
   it('the help icon carries the controls tooltip', async () => {
     const { wrapper } = await mountApp(ControlsHelp)
