@@ -160,7 +160,7 @@ const unsort = (key: string) => (sorts.value = sorts.value.filter((s) => s.field
 .col { min-width: 0; min-height: 0; display: flex; flex-direction: column; border-right: 1px solid var(--av-border); }
 .col:last-child { border-right: 0; }
 h2 { margin: 0; padding: 0.8rem 1rem 0.4rem; font-size: 0.8rem; font-weight: 450; color: var(--av-mute); }
-.list { flex: 1; min-height: 0; overflow-y: auto; padding: 0 0.5rem 0.6rem; scrollbar-width: thin; }
+.list { flex: 1; min-height: 0; overflow-y: auto; padding: 0 0.5rem 0.6rem; }
 .edit .list { padding: 0.2rem 1rem 0.9rem; }
 .line { display: flex; align-items: center; gap: 0.5rem; width: 100%; min-height: 2rem; padding: 0 0.5rem; border: 0; border-radius: 9px; background: none; color: var(--av-soft); font: inherit; font-size: 0.875rem; text-align: left; cursor: pointer; }
 .line:hover { background: var(--av-card); }
