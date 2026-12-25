@@ -5,7 +5,7 @@ import { stats } from '../../src/stats'
 import { installBitmapStubs } from '../helpers/bitmaps'
 import { installDawnCdn } from '../helpers/cdnMock'
 import { $, $$, mountApp, settle } from '../helpers/mount'
-import { FakeIntersectionObserver, FakeWebGLRenderer } from '../helpers/webgl'
+import { FakeWebGLRenderer } from '../helpers/webgl'
 import { DAWN_FILES } from '../fixtures/dawn'
 
 vi.mock('three', async (orig) => {
@@ -21,9 +21,7 @@ beforeAll(() => {
 beforeEach(() => {
   vi.stubGlobal('fetch', cdn.fetch)
   installBitmapStubs()
-  vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver)
   FakeWebGLRenderer.instances = []
-  FakeIntersectionObserver.instances = []
 })
 
 const open = async (path: string) => {
@@ -55,7 +53,6 @@ describe('Dawn in the app', () => {
 
   it('a category grid shows its cards', async () => {
     await open('/dawn/hats')
-    FakeIntersectionObserver.intersectAll()
     await settle(20)
     expect($$('.card .name').map((e) => e.textContent)).toEqual(['Test Crown', 'Test Hat', 'Test Hat Blue'])
     expect($('.toolbar .count')!.textContent).toContain('3 items')

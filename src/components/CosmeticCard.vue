@@ -7,29 +7,29 @@ const queue = createQueue(6)
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useCollections } from '../collections'
-import CollectionPicker from './CollectionPicker.vue'
+import BookmarkButton from './BookmarkButton.vue'
 import AnimatedImage from './AnimatedImage.vue'
-import Checkbox from 'primevue/checkbox'
+import { GRID } from './gridContext'
 import type { CosmeticItem, CosmeticProvider, LoadedModel } from '../providers/types'
-import type { SharedRenderer, Slot } from '../three/sharedRenderer'
+import type { Slot } from '../three/sharedRenderer'
+
+// The grid only mounts cards in or near the view, so a card loads its preview at once and drops it when it unmounts.
 
 // selected: ticked; gray: faded (unselected while a selection exists, or selected but filtered out); selecting: a selection exists.
-const props = defineProps<{ provider: CosmeticProvider; item: CosmeticItem; selected?: boolean; gray?: boolean; selecting?: boolean }>()
+const props = defineProps<{ provider: CosmeticProvider; item: CosmeticItem; index?: number; selected?: boolean; gray?: boolean; selecting?: boolean }>()
 defineEmits<{ open: []; select: [] }>()
 
-const renderer = inject<SharedRenderer>('renderer')!
+const grid = inject(GRID)!
 const el = ref<HTMLElement>()
 const imgSrc = ref('')
 const frames = ref<{ frameW?: number; frameH?: number; frametimeMs: number }>()
 const ext = props.item.render === 'file' ? (props.item.fields.ext as string | undefined) : undefined
 const state = ref<'idle' | 'loading' | 'ready' | 'error'>('idle')
-const pickerOpen = ref(false)
 // Saved items show their bookmark without hovering.
 const saved = computed(() => useCollections(props.provider.id).of(props.item.id).length > 0)
 
 let slot: Slot | undefined
-let visible = false
-let observer: IntersectionObserver | undefined
+let alive = true
 let model: LoadedModel | undefined
 
 async function activate() {
@@ -47,15 +47,15 @@ async function activate() {
       state.value = 'ready'
       return
     }
-    const loaded = await queue(async () => (visible ? props.provider.loadModel(props.item) : undefined))
-    if (!loaded || !visible) {
-      loaded?.dispose()
-      state.value = 'idle'
-      return
-    }
+    const loaded =
+      grid.models.take(props.item.id) ??
+      (await queue(async () => (alive ? props.provider.loadModel(props.item) : undefined), () => (alive ? grid.distance(props.index ?? 0) : 0)))
+    if (!loaded) return
+    // Scrolled away meanwhile; it may well come back.
+    if (!alive) return grid.models.keep(props.item.id, loaded)
     model = loaded
-    slot = { el: el.value!, object: loaded.object, tick: loaded.tick, gray: props.gray }
-    renderer.add(slot)
+    slot = { el: el.value!, place: props.index === undefined ? undefined : () => grid.place(props.index!), object: loaded.object, tick: loaded.tick, still: loaded.still, gray: props.gray }
+    grid.renderer.add(slot)
     state.value = 'ready'
   } catch (e) {
     console.warn(props.item.name, e)
@@ -66,34 +66,18 @@ async function activate() {
 // 3D previews are drawn by the shared canvas, so the gray state is passed to its slot.
 watch(
   () => props.gray,
-  (g) => slot && (slot.gray = g),
+  (g) => {
+    if (!slot) return
+    slot.gray = g
+    grid.renderer.invalidate()
+  },
 )
 
-function release() {
-  if (slot) renderer.remove(slot)
-  slot = undefined
-  model?.dispose()
-  model = undefined
-  imgSrc.value = ''
-  frames.value = undefined
-  state.value = 'idle'
-}
-
-onMounted(() => {
-  observer = new IntersectionObserver(
-    ([entry]) => {
-      visible = entry!.isIntersecting
-      if (visible) activate()
-      else if (state.value !== 'loading') release()
-    },
-    { rootMargin: '300px' },
-  )
-  observer.observe(el.value!)
-})
+onMounted(activate)
 onBeforeUnmount(() => {
-  observer?.disconnect()
-  visible = false
-  release()
+  alive = false
+  if (slot) grid.renderer.remove(slot)
+  if (model) grid.models.keep(props.item.id, model)
 })
 </script>
 
@@ -117,16 +101,16 @@ onBeforeUnmount(() => {
     </div>
     <div class="name" :title="item.name">{{ item.name }}</div>
     <div class="pick" :class="{ show: selecting || selected }" @click.stop>
-      <Checkbox :model-value="!!selected" binary :title="selected ? 'Deselect' : 'Select'" @update:model-value="$emit('select')" />
+      <input type="checkbox" class="tick" :checked="!!selected" :title="selected ? 'Deselect' : 'Select'" :aria-label="`Select ${item.name}`" @change="$emit('select')" />
     </div>
-    <div class="coll" :class="{ show: pickerOpen || saved }" @click.stop>
-      <CollectionPicker :provider="provider.id" :item-id="item.id" @open="(o) => (pickerOpen = o)" />
+    <div class="coll" :class="{ show: saved || grid.panelFor.value === item.id }" @click.stop>
+      <BookmarkButton :provider="provider.id" :item-id="item.id" @click="(e: Event) => grid.openPanel(e, item.id)" />
     </div>
   </div>
 </template>
 
 <style scoped>
-.card { position: relative; background: var(--av-card); border: 1px solid var(--av-border); border-radius: 10px; cursor: pointer; overflow: hidden; content-visibility: auto; contain-intrinsic-size: 190px 230px; }
+.card { position: relative; background: var(--av-card); border: 1px solid var(--av-border); border-radius: 10px; cursor: pointer; overflow: hidden; contain: strict; }
 .card:hover { border-color: var(--p-primary-color); }
 .pick { position: absolute; top: 0.4rem; left: 0.4rem; z-index: 3; opacity: 0; transition: opacity 0.15s; }
 /* States while a selection exists: selected = accent outline; gray = faded; selected but filtered out = gray with a dashed outline. */
@@ -145,5 +129,6 @@ onBeforeUnmount(() => {
 .view .pi-exclamation-triangle { opacity: 0.4; }
 .filetile { display: grid; place-items: center; gap: 0.25rem; opacity: 0.7; font-size: 0.8rem; text-transform: uppercase; }
 .filetile .pi { font-size: 2.5rem; }
-.name { padding: 0.5rem 0.75rem; font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* CosmeticGrid counts on this height (NAME_REM). */
+.name { height: 2.25rem; line-height: 1.25rem; padding: 0.5rem 0.75rem; font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 </style>

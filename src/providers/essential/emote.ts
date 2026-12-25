@@ -186,6 +186,7 @@ export async function buildEmote(src: EmoteSources, outfit?: EmoteOutfit): Promi
   const pausable = timeline as typeof timeline & { paused: boolean }
   return {
     ...model,
+    still: false,
     object: fitted,
     frames: 1,
     states: [],

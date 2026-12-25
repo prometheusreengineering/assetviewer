@@ -12,3 +12,9 @@ body { background: var(--av-bg); color: var(--av-text); font-family: system-ui, 
 /* A pinned modal: the mask set up at open time is made see-through and click-through; only the window takes events. */
 .pin-mask { background: transparent !important; pointer-events: none !important; }
 .pin-mask .p-dialog { pointer-events: auto; }
+/* A native checkbox drawn like PrimeVue's, for lists that show many at once. */
+.tick { appearance: none; width: 1.25rem; height: 1.25rem; margin: 0; display: block; border: 1px solid var(--p-checkbox-border-color, var(--p-surface-400)); border-radius: 4px; background: var(--p-checkbox-background, var(--av-card)) center / 0.9rem no-repeat; cursor: pointer; }
+.tick:hover { border-color: var(--p-checkbox-hover-border-color, var(--p-surface-500)); }
+.tick:checked { border-color: var(--p-primary-color); background-color: var(--p-primary-color); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 8.5 3.2 3.2L13 5'/%3E%3C/svg%3E"); }
+.app-dark .tick:checked { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%2309090b' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 8.5 3.2 3.2L13 5'/%3E%3C/svg%3E"); }
+.tick:focus-visible { outline: 2px solid var(--p-primary-color); outline-offset: 2px; }

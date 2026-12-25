@@ -265,7 +265,7 @@ export async function loadBadlion(e: BadlionEntry, read: ReadFile, variant: stri
     const over = await capeModel(read, e.overlay, false, raw, true)
     const object = new Group()
     object.add(m.object, over.object)
-    return { ...m, object, tick: (ms) => (m.tick(ms), over.tick(ms)), dispose: () => (m.dispose(), over.dispose()) }
+    return { ...m, still: m.still && over.still, object, tick: (ms) => (m.tick(ms), over.tick(ms)), dispose: () => (m.dispose(), over.dispose()) }
   }
   if (e.kind === 'dragon') {
     // The ender dragon's own texture sheet, as Lunar's dragon wings have.

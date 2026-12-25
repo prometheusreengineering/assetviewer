@@ -14,8 +14,21 @@ import {
 import { autoRotate } from '../viewPrefs'
 import { releaseRenderer } from './releaseRenderer'
 
+const fullRatio = () => Math.min(window.devicePixelRatio, 2)
+
+export interface SlotRect {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
 export interface Slot {
   el: HTMLElement
+  /** Where the slot is in the container's visible part, when that is known; otherwise `el` is measured. */
+  place?: () => SlotRect
+  /** Never changes by itself, so it needs no redraw while nothing else does. */
+  still?: boolean
   object: Object3D | null
   tick?: (ms: number) => void
   /** Draw faded to gray (unselected / filtered-out cards). */
@@ -33,8 +46,17 @@ void main() {
   #include <colorspace_fragment>
 }`
 
+/** Frames further apart than this (ms, on average) mean the GPU can't keep up. */
+const SLOW_FRAME = 24
+/** Then previews move at half the rate for a while, and are drawn coarser during a scroll. */
+const EASE_FOR = 5000
+const EASED_FRAME = 30
+const EASED_SCALE = 0.6
+
 /**
- * One WebGL context for the whole grid. A zero-height sticky wrapper keeps the canvas pinned over
+ * One WebGL context for the whole grid. It draws only when something changed: a model that moves, a scroll, a
+ * card that came or went (`invalidate`). Otherwise no frame loop runs.
+ * A zero-height sticky wrapper keeps the canvas pinned over
  * the scroll container's viewport (compositor-driven, so it never lags the cards), and each card
  * is drawn into its own scissored viewport.
  */
@@ -56,6 +78,13 @@ export class SharedRenderer {
   private grayCam = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
   private cssW = 0
   private cssH = 0
+  private dirty = true
+  private paused = false
+  private frameMs = 16
+  private lastFrame = 0
+  private lastDraw = 0
+  private easedUntil = 0
+  private scrollEnd?: ReturnType<typeof setTimeout>
 
   constructor() {
     this.renderer = this.createRenderer()
@@ -77,7 +106,7 @@ export class SharedRenderer {
   private createRenderer() {
     const r = new WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'high-performance' })
     r.setClearColor(0x000000, 0)
-    r.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+    r.setPixelRatio(fullRatio())
     Object.assign(r.domElement.style, { position: 'absolute', top: '0', left: '0', display: 'block' })
     r.domElement.addEventListener('webglcontextlost', this.onContextLost)
     return r
@@ -109,11 +138,15 @@ export class SharedRenderer {
     this.resize()
     this.resizeObserver = new ResizeObserver(() => this.resize())
     this.resizeObserver.observe(container)
-    this.raf = requestAnimationFrame(this.frame)
+    container.addEventListener('scroll', this.onScroll, { passive: true })
+    this.invalidate()
   }
 
   detach() {
     cancelAnimationFrame(this.raf)
+    this.raf = 0
+    clearTimeout(this.scrollEnd)
+    this.container?.removeEventListener('scroll', this.onScroll)
     this.resizeObserver?.disconnect()
     this.wrapper.remove()
     // Our own release isn't a loss to recover from.
@@ -124,10 +157,47 @@ export class SharedRenderer {
 
   add(slot: Slot) {
     this.slots.add(slot)
+    this.invalidate()
   }
 
   remove(slot: Slot) {
     this.slots.delete(slot)
+    this.invalidate()
+  }
+
+  /** Something visible changed: draw on the next frame. */
+  invalidate() {
+    this.dirty = true
+    this.schedule()
+  }
+
+  /** Holds all movement (a window covers the grid). Changes are still drawn. */
+  setPaused(paused: boolean) {
+    this.paused = paused
+    this.invalidate()
+  }
+
+  private schedule() {
+    if (!this.raf && this.container) this.raf = requestAnimationFrame(this.frame)
+  }
+
+  private onScroll = () => {
+    if (performance.now() < this.easedUntil) {
+      this.renderer.setPixelRatio(fullRatio() * EASED_SCALE)
+      clearTimeout(this.scrollEnd)
+      this.scrollEnd = setTimeout(() => {
+        this.renderer.setPixelRatio(fullRatio())
+        this.invalidate()
+      }, 150)
+    }
+    this.invalidate()
+  }
+
+  private get moving() {
+    if (this.paused || !this.slots.size) return false
+    if (autoRotate.value) return true
+    for (const s of this.slots) if (!s.still) return true
+    return false
   }
 
   private resize() {
@@ -139,6 +209,7 @@ export class SharedRenderer {
     this.cssW = w
     this.cssH = h
     this.renderer.setSize(w, h)
+    this.invalidate()
   }
 
   private renderGray(r: WebGLRenderer, w: number, h: number) {
@@ -162,13 +233,35 @@ export class SharedRenderer {
   private lastMs = 0
 
   private frame = (ms: number) => {
-    this.raf = requestAnimationFrame(this.frame)
+    this.raf = 0
     if (!this.container || !this.cssW || !this.cssH) return
+    const moving = this.moving
+    if (moving) this.schedule()
+    // How long frames really take, while they follow one another.
+    const gap = ms - this.lastFrame
+    if (gap > 0 && gap < 250) this.frameMs += (gap - this.frameMs) * 0.1
+    this.lastFrame = ms
+    if (this.frameMs > SLOW_FRAME) {
+      this.easedUntil = ms + EASE_FOR
+      this.frameMs = 16
+    }
+    if (!this.dirty && (!moving || (ms < this.easedUntil && ms - this.lastDraw < EASED_FRAME))) return
+    this.dirty = false
+    this.lastDraw = ms
+    this.draw(ms, moving)
+  }
 
+  private draw(ms: number, moving: boolean) {
     // Accumulated, so re-enabling continues from where the spin stopped.
-    if (autoRotate.value) this.spin += Math.min(100, ms - (this.lastMs || ms)) * 0.0008
+    if (moving && autoRotate.value) this.spin += Math.min(100, ms - (this.lastMs || ms)) * 0.0008
     this.lastMs = ms
-    const canvasRect = this.renderer.domElement.getBoundingClientRect()
+    let canvasRect: DOMRect | undefined
+    // The scrollable's inside as the canvas shows it.
+    const measured = (el: HTMLElement): SlotRect => {
+      canvasRect ??= this.renderer.domElement.getBoundingClientRect()
+      const r = el.getBoundingClientRect()
+      return { x: r.left - canvasRect.left, y: r.top - canvasRect.top, width: r.width, height: r.height }
+    }
     const r = this.renderer
     r.setScissorTest(false)
     r.clear()
@@ -176,10 +269,10 @@ export class SharedRenderer {
     for (const slot of this.slots) {
       const obj = slot.object
       if (!obj) continue
-      const rect = slot.el.getBoundingClientRect()
-      if (rect.bottom < canvasRect.top || rect.top > canvasRect.bottom || rect.right < canvasRect.left || rect.left > canvasRect.right) continue
-      const x = rect.left - canvasRect.left
-      const y = canvasRect.bottom - rect.bottom
+      const rect = slot.place?.() ?? measured(slot.el)
+      if (rect.y + rect.height < 0 || rect.y > this.cssH || rect.x + rect.width < 0 || rect.x > this.cssW) continue
+      const x = rect.x
+      const y = this.cssH - rect.y - rect.height
       r.setViewport(x, y, rect.width, rect.height)
       r.setScissor(x, y, rect.width, rect.height)
       this.camera.aspect = rect.width / rect.height

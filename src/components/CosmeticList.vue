@@ -1,12 +1,19 @@
 <script setup lang="ts">
-import Checkbox from 'primevue/checkbox'
+import { computed, toRef } from 'vue'
+import { rem, useVirtualRows } from '../virtualRows'
 import { formatBytes } from '../format'
 import type { CosmeticItem } from '../providers/types'
 
 // Compact table alternative to the card grid: same selection and gray states, click a row to open it.
-defineProps<{ items: CosmeticItem[]; selected: Set<string>; grayOf: (id: string) => boolean }>()
+const props = defineProps<{ items: CosmeticItem[]; selected: Set<string>; grayOf: (id: string) => boolean; scroller?: HTMLElement }>()
 defineEmits<{ open: [item: CosmeticItem]; select: [id: string] }>()
 const size = (it: CosmeticItem) => (typeof it.fields.size === 'number' && it.fields.size ? formatBytes(it.fields.size) : '')
+
+// Only the rows in view are mounted; the spacers stand in for the others.
+const ROW_REM = 2.4
+const rowHeight = ROW_REM * rem()
+const rows = useVirtualRows(toRef(props, 'scroller'), { rows: () => props.items.length, height: () => rowHeight, before: rowHeight })
+const shown = computed(() => props.items.slice(rows.first.value, rows.last.value))
 </script>
 
 <template>
@@ -19,8 +26,9 @@ const size = (it: CosmeticItem) => (typeof it.fields.size === 'number' && it.fie
       <span>File</span>
       <span class="num">Size</span>
     </div>
+    <div :style="{ height: `${rows.first.value * rowHeight}px` }" />
     <div
-      v-for="it in items"
+      v-for="it in shown"
       :key="it.id"
       class="row"
       :class="{ selected: selected.has(it.id), gray: grayOf(it.id) }"
@@ -31,21 +39,25 @@ const size = (it: CosmeticItem) => (typeof it.fields.size === 'number' && it.fie
       @keydown.enter.self="$emit('open', it)"
       @keydown.space.self.prevent="$emit('open', it)"
     >
-      <span @click.stop><Checkbox :model-value="selected.has(it.id)" binary @update:model-value="$emit('select', it.id)" /></span>
+      <span @click.stop><input type="checkbox" class="tick" :checked="selected.has(it.id)" :aria-label="`Select ${it.name}`" @change="$emit('select', it.id)" /></span>
       <span class="name" :title="it.name">{{ it.name }}</span>
       <span>{{ it.fields.category }}</span>
       <span>{{ it.fields.type }}</span>
       <span>{{ it.fields.ext }}</span>
       <span class="num">{{ size(it) }}</span>
     </div>
+    <div :style="{ height: `${(items.length - rows.last.value) * rowHeight}px` }" />
   </div>
 </template>
 
 <style scoped>
 .list { padding: 0.5rem 1rem 1rem; }
-.row { display: grid; grid-template-columns: 2rem minmax(0, 3fr) minmax(0, 1.5fr) 5rem 5rem 7rem; gap: 0.75rem; align-items: center; padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--av-border); cursor: pointer; font-size: 0.9rem; content-visibility: auto; contain-intrinsic-size: auto 38px; }
+.row { display: grid; grid-template-columns: 2rem minmax(0, 3fr) minmax(0, 1.5fr) 5rem 5rem 7rem; gap: 0.75rem; align-items: center; height: 2.4rem; padding: 0 0.5rem; border-bottom: 1px solid var(--av-border); cursor: pointer; font-size: 0.9rem; contain: strict; }
 .row:not(.head):hover { background: var(--av-hover); }
-.row.head { position: sticky; top: 0; z-index: 1; background: var(--av-bg); cursor: default; opacity: 0.7; font-size: 0.8rem; text-transform: uppercase; content-visibility: visible; }
+.row.head { position: sticky; top: 0; z-index: 1; background: var(--av-bg); cursor: default; font-size: 0.8rem; text-transform: uppercase; contain: none; }
+/* Not the row itself: the rows passing under it would show through. */
+.row.head > * { opacity: 0.7; }
+.row > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 .row.selected { background: color-mix(in srgb, var(--p-primary-color) 14%, transparent); }

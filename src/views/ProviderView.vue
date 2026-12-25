@@ -75,9 +75,21 @@ watchEffect(() => {
   document.querySelector('meta[name="description"]')?.setAttribute('content', `${label ? `${label}: browse` : 'Browse'}, preview in 3D, try on and download ${name} cosmetics. Unofficial Minecraft cosmetics viewer.`)
 })
 
-// Categories bigger than this get a performance warning.
-const LAG_LIMIT = 500
 const search = ref('')
+// What the grid is searched for: a moment behind the input, so fast typing never waits for the results.
+const query = ref('')
+const SEARCH_DELAY = 30
+const URL_DELAY = 250
+let searchTimer: ReturnType<typeof setTimeout> | undefined
+let urlTimer: ReturnType<typeof setTimeout> | undefined
+watch(search, (v) => {
+  clearTimeout(searchTimer)
+  if (v !== query.value) searchTimer = setTimeout(() => (query.value = v), SEARCH_DELAY)
+})
+onBeforeUnmount(() => {
+  clearTimeout(searchTimer)
+  clearTimeout(urlTimer)
+})
 // Grid of cards or a compact list; remembered across categories.
 const VIEWS = [
   { value: 'grid', icon: 'pi pi-th-large', title: 'Grid view' },
@@ -120,7 +132,8 @@ watch(
   () => {
     // A shared link (?q=&f=&s=) wins over the remembered sort.
     const q = route.query
-    search.value = typeof q.q === 'string' ? q.q : ''
+    clearTimeout(urlTimer)
+    search.value = query.value = typeof q.q === 'string' ? q.q : ''
     rules.value = typeof q.f === 'string' ? decodeRules(q.f) : []
     sorts.value = typeof q.s === 'string' ? decodeSorts(q.s) : loadSort()
     clearSelection()
@@ -129,16 +142,18 @@ watch(
   { immediate: true },
 )
 // Keep the view in the URL so it can be shared (the outfit page manage their own query).
-watch(
-  [search, rules, sorts],
-  () => {
-    if (isTool.value || !props.category) return
-    const next = { ...route.query, q: search.value || undefined, f: encodeRules(rules.value) || undefined, s: encodeSorts(sorts.value) || undefined }
-    if (next.q === route.query.q && next.f === route.query.f && next.s === route.query.s) return
-    router.replace({ query: next })
-  },
-  { deep: true },
-)
+function writeUrl() {
+  if (isTool.value || !props.category) return
+  const next = { ...route.query, q: search.value || undefined, f: encodeRules(rules.value) || undefined, s: encodeSorts(sorts.value) || undefined }
+  if (next.q === route.query.q && next.f === route.query.f && next.s === route.query.s) return
+  router.replace({ query: next })
+}
+watch([rules, sorts], writeUrl, { deep: true })
+// Once per pause in typing: every change of address runs the router.
+watch(search, () => {
+  clearTimeout(urlTimer)
+  urlTimer = setTimeout(writeUrl, URL_DELAY)
+})
 // Saved only when the viewer changes it here: opening someone's link mustn't replace the remembered sort.
 function setSorts(v: SortKey[]) {
   sorts.value = v
@@ -238,7 +253,7 @@ watch([needsDims, allItems], async ([need]) => {
 // Search is the only thing that hides items. Filter and sort never remove anything.
 const items = computed(() => {
   void dimVersion.value
-  return applyView(allItems.value, search.value, [], [], fields.value)
+  return applyView(allItems.value, query.value, [], [], fields.value)
 })
 
 // ---- selection, filter and sort -------------------------------------------
@@ -262,12 +277,14 @@ const passes = computed<Set<string> | null>(() =>
 const displayItems = computed(() => {
   const p = passes.value
   if (!p) return ordered.value
-  const top = ordered.value.filter((it) => p.has(it.id))
-  return [...top, ...ordered.value.filter((it) => !p.has(it.id))]
+  const top: CosmeticItem[] = []
+  const rest: CosmeticItem[] = []
+  for (const it of ordered.value) (p.has(it.id) ? top : rest).push(it)
+  return top.concat(rest)
 })
 // What Export and Compare act on: the scope items that pass the filter, in shown order.
 const actionItems = computed(() => (passes.value ? scope.value.filter((it) => passes.value!.has(it.id)) : scope.value))
-const allSelected = computed(() => items.value.length > 0 && items.value.every((it) => selectedSet.value.has(it.id)))
+const allSelected = computed(() => items.value.length > 0 && selectedSet.value.size >= items.value.length && items.value.every((it) => selectedSet.value.has(it.id)))
 const toggleSelectAll = () => (allSelected.value ? clearSelection() : setSelection(items.value.map((it) => it.id)))
 const canCompare = computed(() => selection.value.length > 0 && actionItems.value.length >= 2 && actionItems.value.length <= MAX_COMPARE)
 const compareHint = computed(() => {
@@ -297,19 +314,6 @@ watch(cols, (c) => {
   } catch {}
 })
 
-// Everything mounts every item of every category at once, which is slow on most machines: ask first.
-async function openEverything(count: number) {
-  const ok = await askConfirm({
-    title: 'Open Everything?',
-    icon: 'pi pi-exclamation-triangle',
-    warn: true,
-    message: `Everything shows all ${count.toLocaleString()} items from every category at once. It can take a long time to load and may make the page slow while it does.`,
-    confirmLabel: 'Continue',
-    remember: 'assetviewer.skipEverythingWarning',
-  })
-  if (ok) router.push(`/${props.provider}/everything`)
-}
-
 // On a phone the sidebar folds behind a button (it would fill the screen) and closes once a page is picked.
 const menuOpen = ref(false)
 watch(() => [props.provider, props.category], () => (menuOpen.value = false))
@@ -326,7 +330,7 @@ const menuModel = computed(() => {
       label: c.group === 'Tools' ? c.label : `${c.label} (${c.count})`,
       icon: `pi ${c.icon}`,
       class: c.id === props.category ? 'cat-active' : '',
-      command: () => (c.id === 'everything' ? openEverything(c.count) : router.push(`/${props.provider}/${c.id}`)),
+      command: () => void router.push(`/${props.provider}/${c.id}`),
     })
   }
   const model = [...groups].map(([label, items]) => ({ label, items }))
@@ -406,9 +410,6 @@ const menuModel = computed(() => {
         <label v-if="view === 'grid'" class="zoom" title="Rotate the 3D thumbnails (also applies to the modal, compare and outfit builder)"><ToggleSwitch v-model="autoRotate" /> Auto-rotate</label>
         </FilterBar>
       </div>
-      <Message v-if="allItems.length > LAG_LIMIT" severity="warn" :closable="false" class="lag" icon="pi pi-exclamation-triangle">
-        This category has {{ allItems.length.toLocaleString() }} items, so you may notice subpar performance.
-      </Message>
       <CosmeticGrid
         :key="provider.id + category"
         :provider="provider"
@@ -438,7 +439,6 @@ const menuModel = computed(() => {
 .side :deep(.cat-active .p-menu-item-content) { background: var(--av-border); color: var(--p-primary-color); }
 .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .toolbar { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; padding: 0.75rem 1rem; border-bottom: 1px solid var(--av-border); }
-.lag { margin: 0.5rem 1rem 0; }
 .collbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; padding: 0.75rem 1rem; border-bottom: 1px solid var(--av-border); background: var(--av-card); }
 .collname { margin: 0; font-size: 1.2rem; line-height: 1; gap: 0.6rem; }
 .collname .pi { color: var(--p-primary-color); font-size: 1.1rem; }

@@ -193,6 +193,7 @@ async function withMorph(model: LoadedModel, entry: LunarEntry, turned: boolean,
   fitted.add(space)
   fitted.updateMatrixWorld(true)
   const { tick, dispose } = model
+  model.still = false
   model.tick = (ms) => {
     tick(ms)
     effects.update(ms / 50)

@@ -10,7 +10,7 @@ import { stats } from '../../src/stats'
 import { installBitmapStubs } from '../helpers/bitmaps'
 import { installCdn } from '../helpers/cdnMock'
 import { $, $$, byText, mountApp, press, settle } from '../helpers/mount'
-import { FakeIntersectionObserver, FakeWebGLRenderer } from '../helpers/webgl'
+import { FakeWebGLRenderer } from '../helpers/webgl'
 import { LUNAR_FULL } from '../fixtures/lunar'
 
 vi.mock('three', async (orig) => {
@@ -27,9 +27,7 @@ beforeEach(() => {
   // the dom setup unstubs globals after every test
   vi.stubGlobal('fetch', files.fetch)
   installBitmapStubs()
-  vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver)
   FakeWebGLRenderer.instances = []
-  FakeIntersectionObserver.instances = []
   vi.spyOn(console, 'warn').mockImplementation(() => {})
   clearSelection()
   const c = useCollections('lunar')
@@ -166,9 +164,12 @@ describe('category grid', () => {
     const input = $<HTMLInputElement>('input.search')!
     input.value = 'blue'
     input.dispatchEvent(new Event('input'))
-    await settle()
+    await settle(60)
     expect(cards()).toEqual(['Blue Cloak'])
     expect(count()).toBe('1 item')
+    // the address follows once the typing pauses
+    expect(router.currentRoute.value.query.q).toBeUndefined()
+    await settle(300)
     expect(router.currentRoute.value.query.q).toBe('blue')
   })
 
@@ -247,7 +248,6 @@ describe('category grid', () => {
 
   it('3D cards load their models through the shared renderer once visible', async () => {
     await open('/lunar/cloak')
-    FakeIntersectionObserver.intersectAll(true)
     await settle(50)
     expect($$('.card .pi-exclamation-triangle')).toHaveLength(0)
     expect(FakeWebGLRenderer.instances.length).toBeGreaterThan(0)
@@ -255,20 +255,13 @@ describe('category grid', () => {
 })
 
 describe('Everything and collections', () => {
-  it('Everything asks first; remembering skips the question', async () => {
-    const { router } = await open('/lunar/home')
-    press(menuItem('Everything'))
-    await settle()
-    expect(dialog.value!.title).toBe('Open Everything?')
-    expect(dialog.value!.message).toContain('all 47 items')
-    dialog.value!.resolve(false)
-    await settle()
-    expect(router.currentRoute.value.path).toBe('/lunar/home')
-    localStorage.setItem('assetviewer.skipEverythingWarning', '1')
+  it('Everything opens right away', async () => {
+    const { router } = await open('/lunar/cloak')
     press(menuItem('Everything'))
     await settle(20)
     expect(router.currentRoute.value.path).toBe('/lunar/everything')
     expect(count()).toBe('47 items')
+    expect(dialog.value).toBeFalsy()
   })
 
   it('a collection page shows its items with a header bar; Favorites cannot be deleted', async () => {

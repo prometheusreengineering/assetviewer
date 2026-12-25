@@ -67,6 +67,7 @@ export function finish(r: Rig): LoadedModel {
     object: r.object,
     files: r.files,
     frames: l.count,
+    still: l.count <= 1 && !r.player?.states.length,
     states: r.player?.states ?? [],
     get state() {
       return state

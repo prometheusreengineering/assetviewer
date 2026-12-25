@@ -22,9 +22,10 @@ import AnimatedImage from './AnimatedImage.vue'
 import ControlsHelp from './ControlsHelp.vue'
 
 const props = defineProps<{ provider: CosmeticProvider; item: CosmeticItem | null }>()
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: []; pin: [pinned: boolean] }>()
 // Pinned: no backdrop and clicking outside doesn't close it, so the app stays usable while it is open.
 const pinned = ref(false)
+watch(pinned, (v) => emit('pin', v))
 
 const canvasHost = ref<HTMLElement>()
 const imgSrc = ref('')

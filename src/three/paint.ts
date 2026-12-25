@@ -44,6 +44,8 @@ export function paintBones(bones: Map<string, Bone>, base: MeshLambertMaterial, 
   const cycling = [...made.values()].filter((m) => m.paint.rainbowMs)
   const hue = new Color()
   return {
+    /** Colours change over time. */
+    cycles: cycling.length > 0,
     tick(ms: number) {
       for (const { material, paint } of cycling) apply(material, hue.setHSL((ms % paint.rainbowMs!) / paint.rainbowMs!, 1, 0.5), paint.glow ?? 0)
     },

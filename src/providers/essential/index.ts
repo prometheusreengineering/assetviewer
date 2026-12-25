@@ -374,6 +374,7 @@ async function loadModel(e: EssentialEntry, raw: boolean, slim = false): Promise
   }
   const out: LoadedModel = {
     ...model,
+    still: model.still && !effects,
     tick(ms) {
       model.tick(ms)
       if (glow) glow.sync(rig.material.map!)

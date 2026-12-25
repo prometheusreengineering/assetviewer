@@ -1,8 +1,14 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, provide, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { CosmeticItem, CosmeticProvider } from '../providers/types'
+import { ModelCache } from '../modelCache'
+import { skinName } from '../skin'
 import { SharedRenderer } from '../three/sharedRenderer'
+import { autoRotate } from '../viewPrefs'
+import { rem, useVirtualRows } from '../virtualRows'
+import { GRID } from './gridContext'
+import CollectionPanel from './CollectionPanel.vue'
 import CosmeticCard from './CosmeticCard.vue'
 import CosmeticList from './CosmeticList.vue'
 import CosmeticModal from './CosmeticModal.vue'
@@ -16,7 +22,58 @@ const router = useRouter()
 
 const container = ref<HTMLElement>()
 const renderer = new SharedRenderer()
-provide('renderer', renderer)
+const models = new ModelCache()
+
+// ---- layout: worked out here rather than measured, so only the rows in view are mounted ----
+const PAD = 16
+const GAP = 12
+/** Height of a card's name line (see CosmeticCard's .name). */
+const NAME_REM = 2.25
+const nameHeight = NAME_REM * rem()
+const cardWidth = computed(() => Math.max(1, (rows.width.value - 2 * PAD - GAP * (props.cols - 1)) / props.cols))
+const cardHeight = computed(() => cardWidth.value + nameHeight)
+const rowCount = computed(() => Math.ceil(props.items.length / props.cols))
+const rows = useVirtualRows(container, { rows: () => rowCount.value, height: () => cardHeight.value + GAP, before: PAD })
+const from = computed(() => rows.first.value * props.cols)
+const shown = computed(() => (props.view === 'list' ? [] : props.items.slice(from.value, rows.last.value * props.cols)))
+const gridStyle = computed(() => ({
+  height: `${2 * PAD + Math.max(0, rowCount.value * (cardHeight.value + GAP) - GAP)}px`,
+  paddingTop: `${PAD + rows.first.value * (cardHeight.value + GAP)}px`,
+  gridTemplateColumns: `repeat(${props.cols}, minmax(0, 1fr))`,
+  gridAutoRows: `${cardHeight.value}px`,
+}))
+/** The preview inside the card's 1px border, relative to what is scrolled into view. */
+function place(index: number) {
+  const size = cardWidth.value - 2
+  return {
+    x: PAD + (index % props.cols) * (cardWidth.value + GAP) + 1,
+    y: PAD + Math.floor(index / props.cols) * (cardHeight.value + GAP) + 1 - (container.value?.scrollTop ?? 0),
+    width: size,
+    height: size,
+  }
+}
+// Zooming (or resizing) keeps the same items in view.
+watch([() => props.cols, cardHeight], ([, height], [cols, before]) => {
+  const top = container.value?.scrollTop ?? 0
+  if (!top || props.view === 'list') return
+  const item = Math.floor(Math.max(0, top - PAD) / (before + GAP)) * cols
+  nextTick(() => container.value && (container.value.scrollTop = PAD + Math.floor(item / props.cols) * (height + GAP)))
+})
+watch([shown, gridStyle, autoRotate], () => renderer.invalidate(), { flush: 'post' })
+
+// One panel for all cards' bookmarks.
+const panel = ref<InstanceType<typeof CollectionPanel>>()
+const panelFor = ref<string | null>(null)
+provide(GRID, {
+  renderer,
+  models,
+  place,
+  distance: (i) => Math.abs(place(i).y + cardWidth.value / 2 - rows.height.value / 2),
+  openPanel: (e, id) => panel.value?.toggle(e, id),
+  panelFor,
+})
+// A few previews are drawn with the viewer's skin.
+watch(skinName, () => models.clear())
 // The open item lives in the URL (?item=id) so a link opens it directly.
 const opened = computed<CosmeticItem | null>(() => {
   const id = route.query.item
@@ -39,21 +96,29 @@ function closeCompare() {
   router.replace({ query: rest })
 }
 
+// The window covers the grid: no point in animating behind it (a pinned one leaves the grid usable).
+const pinned = ref(false)
+watch([opened, cmpItems, pinned], () => renderer.setPaused((!!opened.value && !pinned.value) || cmpItems.value.length > 1), { immediate: true })
+
 // Gray: unselected while a selection exists; or in the scope (selected, or everything when nothing is selected) but failing the filter.
 const grayOf = (id: string) =>
   props.selected.size > 0 ? !props.selected.has(id) || (!!props.passes && !props.passes.has(id)) : !!props.passes && !props.passes.has(id)
 
 onMounted(() => renderer.attach(container.value!))
-onBeforeUnmount(() => renderer.detach())
+onBeforeUnmount(() => {
+  models.close()
+  renderer.detach()
+})
 </script>
 
 <template>
   <div ref="container" class="grid-wrap">
-    <CosmeticList v-if="view === 'list'" :items="items" :selected="selected" :gray-of="grayOf" @open="openItem" @select="(id) => $emit('select', id)" />
-    <div v-else class="grid" :style="{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }">
+    <CosmeticList v-if="view === 'list'" :items="items" :selected="selected" :gray-of="grayOf" :scroller="container" @open="openItem" @select="(id) => $emit('select', id)" />
+    <div v-else class="grid" :style="gridStyle">
       <CosmeticCard
-        v-for="it in items"
+        v-for="(it, i) in shown"
         :key="it.id"
+        :index="from + i"
         :provider="provider"
         :item="it"
         :selected="selected.has(it.id)"
@@ -65,10 +130,11 @@ onBeforeUnmount(() => renderer.detach())
     </div>
   </div>
   <CompareDialog :provider="provider" :items="cmpItems" :visible="cmpItems.length > 1" @close="closeCompare" />
-  <CosmeticModal :provider="provider" :item="opened" @close="close" />
+  <CosmeticModal :provider="provider" :item="opened" @close="close" @pin="(v: boolean) => (pinned = v)" />
+  <CollectionPanel ref="panel" :provider="provider.id" @open="(id) => (panelFor = id)" />
 </template>
 
 <style scoped>
 .grid-wrap { position: relative; flex: 1; overflow: auto; }
-.grid { padding: 1rem; display: grid; gap: 0.75rem; }
+.grid { padding: 16px; display: grid; gap: 12px; align-content: start; }
 </style>

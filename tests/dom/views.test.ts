@@ -8,7 +8,7 @@ import { freeRotate } from '../../src/viewPrefs'
 import type { CategoryDef, CosmeticItem } from '../../src/providers/types'
 import { fakeModel, fakeProvider, ITEMS } from '../helpers/fakeProvider'
 import { $, $$, byText, mountApp, press, settle } from '../helpers/mount'
-import { FakeIntersectionObserver, FakeWebGLRenderer } from '../helpers/webgl'
+import { FakeWebGLRenderer } from '../helpers/webgl'
 
 vi.mock('three', async (orig) => {
   const three = await orig<typeof import('three')>()
@@ -18,8 +18,6 @@ vi.mock('three', async (orig) => {
 
 beforeEach(() => {
   FakeWebGLRenderer.instances = []
-  FakeIntersectionObserver.instances = []
-  vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver)
 })
 
 describe('CompareDialog', () => {
@@ -96,6 +94,33 @@ describe('CosmeticGrid', () => {
     expect(wrapper.find('.grid').attributes('style')).toContain('repeat(3, minmax(0, 1fr))')
     expect(FakeWebGLRenderer.instances).toHaveLength(1)
     expect(wrapper.find('.grid-wrap canvas').exists()).toBe(true)
+  })
+  // The speed limit of this app: however long the list, only what is in view may be mounted.
+  it.each(['grid', 'list'] as const)('mounts only the rows in view of a huge %s, and others as it scrolls', async (view) => {
+    const many: CosmeticItem[] = Array.from({ length: 10_000 }, (_, i) => ({ id: `x${i}`, name: `Item ${i}`, category: 'hat', render: 'file', fields: {} }))
+    const { wrapper } = await mountApp(CosmeticGrid, { props: props({ items: many, cols: 6, view }) })
+    const names = () => wrapper.findAll(view === 'grid' ? '.card .name' : '.row:not(.head) .name').map((n) => n.text())
+    expect(names()[0]).toBe('Item 0')
+    expect(names().length).toBeLessThan(110)
+    const el = wrapper.find('.grid-wrap').element as HTMLElement
+    el.scrollTop = 40_000
+    el.dispatchEvent(new Event('scroll'))
+    await nextTick()
+    expect(names().length).toBeLessThan(110)
+    expect(names()[0]).not.toBe('Item 0')
+    // a search that leaves less than was scrolled past still shows its results
+    await wrapper.setProps({ items: many.slice(0, 5) })
+    expect(names()).toHaveLength(5)
+  })
+  it('holds the previews still behind a window', async () => {
+    const { router } = await mountApp(CosmeticGrid, { props: props() })
+    const r = FakeWebGLRenderer.instances[0]!
+    Object.defineProperties($('.grid-wrap')!, { clientWidth: { value: 900 }, clientHeight: { value: 600 } })
+    await router.push('/lunar/hat?item=f1')
+    await settle(60)
+    r.clear.mockClear()
+    await settle(80)
+    expect(r.clear).not.toHaveBeenCalled()
   })
   it('list view', async () => {
     const { wrapper } = await mountApp(CosmeticGrid, { props: props({ view: 'list' }) })

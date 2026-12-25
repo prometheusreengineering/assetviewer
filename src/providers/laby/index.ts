@@ -87,6 +87,7 @@ async function withEffects(m: LoadedModel & { rig: ReturnType<typeof bedrockMode
   m.object.add(effects.object)
   return {
     ...m,
+    still: false,
     object,
     get state() {
       return m.state

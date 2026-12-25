@@ -30,29 +30,3 @@ export class FakeWebGLRenderer {
     FakeWebGLRenderer.instances.push(this)
   }
 }
-
-/** A controllable IntersectionObserver: `intersect(el)` reports an element as (in)visible. */
-export class FakeIntersectionObserver {
-  static instances: FakeIntersectionObserver[] = []
-  els = new Set<Element>()
-  cb: IntersectionObserverCallback
-  constructor(cb: IntersectionObserverCallback) {
-    this.cb = cb
-    FakeIntersectionObserver.instances.push(this)
-  }
-  observe(el: Element) {
-    this.els.add(el)
-  }
-  unobserve(el: Element) {
-    this.els.delete(el)
-  }
-  disconnect() {
-    this.els.clear()
-  }
-  takeRecords() {
-    return []
-  }
-  static intersectAll(visible = true) {
-    for (const o of this.instances) for (const el of o.els) o.cb([{ isIntersecting: visible, target: el } as IntersectionObserverEntry], o as unknown as IntersectionObserver)
-  }
-}

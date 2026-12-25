@@ -5,7 +5,7 @@ import { badlionProvider } from '../../src/providers/badlion'
 import { badlionJars, pickedFolder } from '../fixtures/badlion'
 import { installBitmapStubs } from '../helpers/bitmaps'
 import { $, $$, byText, mountApp, press, settle } from '../helpers/mount'
-import { FakeIntersectionObserver, FakeWebGLRenderer } from '../helpers/webgl'
+import { FakeWebGLRenderer } from '../helpers/webgl'
 
 vi.mock('three', async (orig) => {
   const three = await orig<typeof import('three')>()
@@ -15,10 +15,8 @@ vi.mock('three', async (orig) => {
 
 beforeEach(async () => {
   installBitmapStubs()
-  vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver)
   vi.stubGlobal('caches', undefined)
   FakeWebGLRenderer.instances = []
-  FakeIntersectionObserver.instances = []
   await badlionProvider.setup!.disconnect()
 })
 
@@ -30,7 +28,6 @@ const pick = async (input: HTMLInputElement, files: File[]) => {
 }
 const go = () => byText('Show my cosmetics', 'button')!
 const names = async () => {
-  FakeIntersectionObserver.intersectAll()
   await settle(20)
   return $$('.card .name').map((e) => e.textContent)
 }

@@ -88,6 +88,7 @@ export function bedrockModel(s: BedrockSource): LoadedModel & { rig: Rig } {
   holder.add(m.object)
   return {
     ...m,
+    still: m.still && !paint?.cycles,
     rig,
     object: (s.fit ?? !s.raw) ? fitObject(holder) : holder,
     get state() {
@@ -113,6 +114,7 @@ export function combineModels(models: LoadedModel[], raw: boolean): LoadedModel 
   return {
     object: raw ? object : fitObject(object),
     files: [],
+    still: models.every((m) => m.still),
     frames: Math.max(...models.map((m) => m.frames)),
     states: first.states,
     get state() {

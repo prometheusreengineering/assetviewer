@@ -7,7 +7,7 @@ import { memorySource } from '../../src/providers/essential/localData'
 import { essentialFixture } from '../fixtures/essential'
 import { installBitmapStubs } from '../helpers/bitmaps'
 import { $, $$, byText, mountApp, settle } from '../helpers/mount'
-import { FakeIntersectionObserver, FakeWebGLRenderer } from '../helpers/webgl'
+import { FakeWebGLRenderer } from '../helpers/webgl'
 
 vi.mock('three', async (orig) => {
   const three = await orig<typeof import('three')>()
@@ -18,10 +18,8 @@ vi.mock('three', async (orig) => {
 const fx = essentialFixture()
 beforeEach(async () => {
   installBitmapStubs()
-  vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver)
   vi.stubGlobal('caches', undefined)
   FakeWebGLRenderer.instances = []
-  FakeIntersectionObserver.instances = []
   await forget()
 })
 
@@ -35,7 +33,6 @@ describe('Essential setup', () => {
     await settle(30)
     expect($('.setup')).toBeNull()
     expect(router.currentRoute.value.path).toBe('/essential/hat')
-    FakeIntersectionObserver.intersectAll()
     await settle(20)
     expect($$('.card .name').map((e) => e.textContent)).toEqual(['Test Hat'])
     expect($('.foot')!.textContent).toContain('Essential Mod: 5 items · 22 files')
@@ -68,7 +65,6 @@ describe('Essential setup', () => {
     byText('Show my cosmetics', 'button')!.click()
     await settle(40)
     expect($('.setup')).toBeNull()
-    FakeIntersectionObserver.intersectAll()
     await settle(20)
     expect($$('.card .name').map((e) => e.textContent)).toEqual(['Test Hat'])
   })

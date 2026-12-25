@@ -67,6 +67,8 @@ export interface LoadedModel {
   sides?: string[]
   side?: string
   setSide?: (side: string) => void
+  /** `tick` changes nothing: no animation, texture frames or particles. */
+  still?: boolean
   dispose: () => void
 }
 

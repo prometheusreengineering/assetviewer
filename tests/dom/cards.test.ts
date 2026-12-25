@@ -7,22 +7,30 @@ import CosmeticList from '../../src/components/CosmeticList.vue'
 import ExportButton from '../../src/components/ExportButton.vue'
 import { useCollections } from '../../src/collections'
 import { dialog } from '../../src/dialogs'
-import { fakeProvider, ITEMS } from '../helpers/fakeProvider'
+import { fakeModel, fakeProvider, ITEMS } from '../helpers/fakeProvider'
 import { $, $$, byText, mountApp, press, settle } from '../helpers/mount'
-import { FakeIntersectionObserver } from '../helpers/webgl'
+import { GRID } from '../../src/components/gridContext'
+import { ModelCache } from '../../src/modelCache'
+import { ref } from 'vue'
+
+const fakeGrid = () => ({
+  renderer: { add: vi.fn(), remove: vi.fn(), invalidate: vi.fn() },
+  models: new ModelCache(),
+  place: () => ({ x: 0, y: 0, width: 1, height: 1 }),
+  distance: () => 0,
+  openPanel: vi.fn(),
+  panelFor: ref<string | null>(null),
+})
 
 beforeEach(() => {
-  FakeIntersectionObserver.instances = []
-  vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver)
   // collections are module state shared across tests: start each test empty
   const c = useCollections('lunar')
   for (const l of [...c.all()]) l.id === 'fav' ? l.items.splice(0) : c.remove(l.id)
 })
 
 describe('keyboard', () => {
-  const renderer = { add: vi.fn(), remove: vi.fn() }
   it('a card can be reached and opened with Enter or Space; keys on its buttons stay theirs', async () => {
-    const { wrapper } = await mountApp(CosmeticCard, { props: { provider: fakeProvider(), item: ITEMS[2]! }, global: { provide: { renderer } } })
+    const { wrapper } = await mountApp(CosmeticCard, { props: { provider: fakeProvider(), item: ITEMS[2]! }, global: { provide: { [GRID as symbol]: fakeGrid() } } })
     const card = wrapper.find('.card')
     expect(card.attributes('tabindex')).toBe('0')
     expect(card.attributes('role')).toBe('button')
@@ -133,32 +141,50 @@ describe('CosmeticList', () => {
 })
 
 describe('CosmeticCard', () => {
-  const renderer = () => ({ add: vi.fn(), remove: vi.fn() })
   const mountCard = async (item = ITEMS[0]!, props: Record<string, unknown> = {}, provider = fakeProvider()) => {
-    const r = renderer()
-    const m = await mountApp(CosmeticCard, { props: { provider, item, ...props }, global: { provide: { renderer: r } } })
-    return { ...m, r, provider }
+    const grid = fakeGrid()
+    const m = await mountApp(CosmeticCard, { props: { provider, item, ...props }, global: { provide: { [GRID as symbol]: grid } } })
+    await settle()
+    return { ...m, grid, r: grid.renderer, provider }
   }
 
-  it('loads its 3D model only when visible, into a shared-renderer slot; releases it when hidden', async () => {
-    const { wrapper, r, provider } = await mountCard()
-    expect(provider.loadModel).not.toHaveBeenCalled()
-    FakeIntersectionObserver.intersectAll(true)
-    await settle()
+  it('loads its 3D model into a shared-renderer slot, and leaves it for the next time when it goes', async () => {
+    const { wrapper, r, provider, grid } = await mountCard()
     expect(provider.loadModel).toHaveBeenCalledWith(ITEMS[0])
     expect(r.add).toHaveBeenCalledOnce()
     const slot = r.add.mock.calls[0]![0]
     expect(slot.el).toBe(wrapper.find('.view').element)
     const model = await (provider.loadModel as ReturnType<typeof vi.fn>).mock.results[0]!.value
-    FakeIntersectionObserver.intersectAll(false)
-    await settle()
+    wrapper.unmount()
     expect(r.remove).toHaveBeenCalledWith(slot)
-    expect(model.dispose).toHaveBeenCalled()
+    expect(model.dispose).not.toHaveBeenCalled()
+    expect(grid.models.take('m1')).toBe(model)
+  })
+  it('a kept model is shown without loading it again', async () => {
+    const grid = fakeGrid()
+    const kept = fakeModel()
+    grid.models.keep('m1', kept)
+    const provider = fakeProvider()
+    await mountApp(CosmeticCard, { props: { provider, item: ITEMS[0]! }, global: { provide: { [GRID as symbol]: grid } } })
+    await settle()
+    expect(provider.loadModel).not.toHaveBeenCalled()
+    expect(grid.renderer.add.mock.calls[0]![0].object).toBe(kept.object)
+  })
+  it('a model that arrives after its card left is kept too', async () => {
+    const provider = fakeProvider()
+    let finish!: (m: ReturnType<typeof fakeModel>) => void
+    provider.loadModel = vi.fn(() => new Promise<ReturnType<typeof fakeModel>>((res) => (finish = res)))
+    const { wrapper, grid } = await mountCard(ITEMS[0], {}, provider)
+    wrapper.unmount()
+    const late = fakeModel()
+    finish(late)
+    await settle()
+    expect(grid.renderer.add).not.toHaveBeenCalled()
+    expect(grid.models.take('m1')).toBe(late)
   })
 
   it('the gray prop reaches the slot', async () => {
     const { wrapper, r } = await mountCard(ITEMS[0], { gray: true })
-    FakeIntersectionObserver.intersectAll(true)
     await settle()
     const slot = r.add.mock.calls[0]![0]
     expect(slot.gray).toBe(true)
@@ -169,7 +195,6 @@ describe('CosmeticCard', () => {
 
   it('images show via imageUrl with their frames; files and name-only items show a tile', async () => {
     const img = await mountCard(ITEMS[1])
-    FakeIntersectionObserver.intersectAll(true)
     await settle()
     expect(img.provider.imageFrames).toHaveBeenCalled()
     expect(img.provider.imageUrl).toHaveBeenCalledWith(ITEMS[1])
@@ -179,7 +204,6 @@ describe('CosmeticCard', () => {
     expect(file.wrapper.find('.filetile').text()).toContain('json')
     file.wrapper.unmount()
     const emote = await mountCard(ITEMS[3])
-    FakeIntersectionObserver.intersectAll(true)
     await settle()
     expect(emote.wrapper.find('.filetile').text()).toContain('3D')
     expect(emote.provider.loadModel).not.toHaveBeenCalled()
@@ -192,13 +216,12 @@ describe('CosmeticCard', () => {
     })
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     const { wrapper } = await mountCard(ITEMS[0], {}, provider)
-    FakeIntersectionObserver.intersectAll(true)
     await settle()
     expect(wrapper.find('.pi-exclamation-triangle').exists()).toBe(true)
   })
 
   it('click opens; the checkbox and bookmark do not', async () => {
-    const { wrapper } = await mountCard(ITEMS[0], { selecting: true, selected: true })
+    const { wrapper, grid } = await mountCard(ITEMS[0], { selecting: true, selected: true })
     expect(wrapper.classes()).toContain('selected')
     expect(wrapper.find('.pick').classes()).toContain('show')
     await wrapper.find('.card').trigger('click')
@@ -208,6 +231,7 @@ describe('CosmeticCard', () => {
     expect(wrapper.emitted('select')).toHaveLength(1)
     await wrapper.find('.coll button').trigger('click')
     expect(wrapper.emitted('open')).toHaveLength(1)
+    expect(grid.openPanel).toHaveBeenCalledWith(expect.anything(), 'm1')
   })
 
   it('a saved item keeps its bookmark visible', async () => {
@@ -217,14 +241,6 @@ describe('CosmeticCard', () => {
     expect(wrapper.find('.coll').classes()).toContain('show')
   })
 
-  it('unmounting disconnects and releases', async () => {
-    const { wrapper, r } = await mountCard()
-    FakeIntersectionObserver.intersectAll(true)
-    await settle()
-    wrapper.unmount()
-    expect(r.remove).toHaveBeenCalled()
-    expect(FakeIntersectionObserver.instances[0]!.els.size).toBe(0)
-  })
 })
 
 describe('ExportButton', () => {

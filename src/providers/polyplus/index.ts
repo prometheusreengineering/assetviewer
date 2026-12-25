@@ -191,6 +191,7 @@ async function model(e: PolyEntry, o: { raw: boolean; slim: boolean }): Promise<
     object,
     files,
     frames: current.frames,
+    still: current.still,
     get states() {
       return current.states
     },
