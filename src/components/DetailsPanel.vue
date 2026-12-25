@@ -17,6 +17,7 @@ import { setWireframe, Viewer } from '../three/viewer'
 import { autoRotate, freeRotate, sound, wireframe } from '../viewPrefs'
 import { zipFiles } from '../zip'
 import AnimatedImage from './AnimatedImage.vue'
+import CloseIcon from './CloseIcon.vue'
 import CollectionPicker from './CollectionPicker.vue'
 import ControlsHelp from './ControlsHelp.vue'
 
@@ -381,7 +382,7 @@ const imageName = () => `${slug()}.${(props.item?.fields.ext as string) || 'webp
           <button type="button" class="btn square quiet expand" :title="expanded ? 'Back beside the grid' : 'Large view'" :aria-label="expanded ? 'Close large view' : 'Large view'" @click="expanded = !expanded">
             <i :class="expanded ? 'pi pi-window-minimize' : 'pi pi-window-maximize'" />
           </button>
-          <button v-if="sheet" type="button" class="btn square quiet close" title="Close" aria-label="Close" @click="$emit('close')"><i class="pi pi-times" /></button>
+          <button v-if="sheet" type="button" class="btn square quiet close" title="Close" aria-label="Close" @click="$emit('close')"><CloseIcon /></button>
         </div>
       </div>
       <div class="body">
