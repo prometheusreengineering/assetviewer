@@ -11,7 +11,7 @@ import SelectButton from 'primevue/selectbutton'
 import ToggleSwitch from 'primevue/toggleswitch'
 import { autoRotate } from '../viewPrefs'
 import HomeView from '../components/HomeView.vue'
-import EssentialSetup from '../components/EssentialSetup.vue'
+import LocalSetup from '../components/LocalSetup.vue'
 import ProviderSwitch from '../components/ProviderSwitch.vue'
 import SideControls from '../components/SideControls.vue'
 import OutfitBuilder from '../components/OutfitBuilder.vue'
@@ -372,7 +372,7 @@ const menuModel = computed(() => {
       </div>
       <Message v-else-if="error" severity="error" class="m">{{ error }}</Message>
       <div v-else-if="!ready" class="center"><ProgressSpinner /></div>
-      <EssentialSetup v-else-if="needsSetup" @connected="reloadKey++" />
+      <LocalSetup v-else-if="needsSetup && provider.setup" :key="provider.id" :setup="provider.setup" :name="provider.name" @connected="reloadKey++" />
       <template v-else>
       <HomeView v-if="isHome" :provider="provider" @disconnected="reloadKey++" />
       <OutfitBuilder v-else-if="isOutfit" :provider="provider" />

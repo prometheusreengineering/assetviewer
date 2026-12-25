@@ -331,7 +331,7 @@ export function dragonWingGeo(): GeoFile {
 // The classic flap, once a second: X -cos(t) * 0.2 rad, Y +sin(t) * 0.4 rad, and the tip folding by
 // -(sin(t + 2 rad) + 0.5) * 0.75 rad (in degrees here; the left wing mirrors Y and the tip).
 const PHASE = 'q.life_time * 360'
-const DRAGON_WING_ANIM: AnimFile = {
+export const DRAGON_WING_ANIM: AnimFile = {
   animations: {
     main: {
       loop: true,

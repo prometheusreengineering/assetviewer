@@ -1,4 +1,4 @@
-import { createStore, del, get, set, type UseStore } from 'idb-keyval'
+import { del, get, set } from 'idb-keyval'
 import { Box3, Group, Vector3, type Object3D } from 'three'
 import { ref } from 'vue'
 import { getUrlBuffer } from '../../cdn'
@@ -22,14 +22,13 @@ import { armorHiddenBones, blockedArmor, boneSide, defaultSide, exclusiveCategor
 import { buildEmote, emoteSequence, type EmoteOutfit, type EssentialEmoteFile } from './emote'
 import type { SoundDefinitions } from './sounds'
 import { assetBytes, handleSource, listingSource, readDumps, resolveFolders, subSource, type EssentialFolders } from './localData'
+import { lazyStore, pickedFiles, type LocalSetup, type LocalState, type StoredFile } from '../localFiles'
 import { dropLegacy, readLegacy } from './legacyStore'
 
 export const EVERYTHING = 'everything'
 export const OUTFIT = 'outfit'
 const HANDLE_KEY = 'assetviewer.essential.dir'
-// Our own database (opened on first use: not every environment has IndexedDB).
-let kvStore: UseStore | undefined
-const kv = () => (kvStore ??= createStore('assetviewer-essential', 'kv'))
+const kv = lazyStore('assetviewer-essential')
 const RARITIES = ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary']
 // Essential's BedrockModel.TEXTURE_ANIMATION_FPS
 const TEXTURE_FPS = 7
@@ -46,7 +45,7 @@ function revokeIcons() {
 }
 
 /** Connection state for the setup panel. */
-export const essentialState = ref<{ connected: boolean; storedHandle: boolean; remembered?: boolean; items: number; files: number; error?: string }>({ connected: false, storedHandle: false, items: 0, files: 0 })
+export const essentialState = ref<LocalState & { items: number; files: number }>({ connected: false, storedHandle: false, items: 0, files: 0 })
 
 /** Reads the dumps of `f` and makes them the catalog. */
 export async function connect(f: Partial<EssentialFolders>): Promise<void> {
@@ -95,10 +94,6 @@ export async function reconnect(ask: boolean): Promise<boolean> {
 }
 
 const COPY_KEY = 'assetviewer.essential.files'
-interface StoredFile {
-  path: string
-  file: Blob
-}
 /**
  * A folder's files as ONE Blob plus `[path, start, end]` rows. Thousands of separate Blobs in a record crash
  * Chrome when the record is deleted or overwritten (see legacyStore.ts); one composed Blob is a single file.
@@ -111,8 +106,6 @@ interface StoredCopy {
   dumps: Pack
   cache?: Pack
 }
-/** Picked files with their path inside the picked folder (stored files lose `webkitRelativePath`). */
-const entries = (files: Iterable<File>): StoredFile[] => [...files].map((f) => ({ path: (f.webkitRelativePath || f.name).split('/').slice(1).join('/') || f.name, file: f }))
 function entrySource(list: StoredFile[]) {
   const map = new Map(list.map((e) => [e.path, e.file]))
   return listingSource([...map.keys()], async (p) => map.get(p)?.arrayBuffer())
@@ -135,8 +128,8 @@ function packSource(p: Pack) {
  * `remember` keeps a copy in this browser's IndexedDB (local only) so the next visit connects by itself.
  */
 export async function connectFiles(dumps: Iterable<File>, cache?: Iterable<File>, remember = false): Promise<void> {
-  const d = entries(dumps)
-  const c = cache ? entries(cache) : []
+  const d = pickedFiles(dumps)
+  const c = cache ? pickedFiles(cache) : []
   await connect({ dumps: entrySource(d), cache: c.length ? entrySource(c) : undefined })
   if (!remember) return
   try {
@@ -519,7 +512,21 @@ export const essentialProvider: CosmeticProvider = {
   name: 'Essential Mod',
   available: true,
   about: { host: 'your own Essential Mod files (nothing is hosted here)', owner: 'Essential Mod or ModCore' },
-  setup: { needed: () => !catalog, disconnect: forget },
+  setup: {
+    state: essentialState,
+    needed: () => !catalog,
+    disconnect: forget,
+    title: 'Essential Mod cosmetics from your own files',
+    lead: "Essential Mod has no public cosmetics index, and this site hosts none of its files. Choose two folders from your Minecraft install instead: the cosmetic dumps written by the Prometheus patch and Essential Mod's own cosmetic cache. They are read right here in your browser; nothing is uploaded.",
+    hint: 'Files missing from the cache are downloaded from the address in your own dump.',
+    folders: [
+      { id: 'dumps', label: 'Dumps folder', path: '%APPDATA%\\.minecraft\\prometheus\\essential\\dumps' },
+      { id: 'cache', label: 'Cosmetic cache', path: '%APPDATA%\\.minecraft\\essential\\cosmetic-cache' },
+    ],
+    connect: (files, remember) => connectFiles(files.dumps ?? [], files.cache, remember),
+    pick: pickFolder,
+    reconnect,
+  } satisfies LocalSetup,
 
   async load() {
     if (catalog) return

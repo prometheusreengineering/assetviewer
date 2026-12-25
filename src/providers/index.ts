@@ -1,3 +1,4 @@
+import { badlionProvider } from './badlion'
 import { dawnProvider } from './dawn'
 import { essentialProvider } from './essential'
 import { labyProvider } from './laby'
@@ -11,4 +12,5 @@ export const providers: Record<string, CosmeticProvider> = {
   essential: essentialProvider,
   polyplus: polyplusProvider,
   laby: labyProvider,
+  badlion: badlionProvider,
 }
