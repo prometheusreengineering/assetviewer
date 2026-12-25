@@ -163,17 +163,17 @@ onBeforeUnmount(() => {
 .view { position: relative; aspect-ratio: 1; display: grid; place-items: center; overflow: hidden; }
 .view .fit { inset: 14%; }
 .view .pi-spinner, .view .pi-exclamation-triangle { grid-area: 1 / 1; color: var(--av-mute); }
-.filetile { display: grid; place-items: center; gap: 0.25rem; color: var(--av-mute); font-size: 0.8rem; }
+.filetile { display: grid; place-items: center; gap: 0.25rem; color: var(--av-mute); font-size: var(--t-sm); }
 .filetile .pi { font-size: 2.2rem; }
 /* CardGrid counts on these heights (NAME_REM, BRIEF_REM, PLAIN_REM). */
 .head { display: flex; padding: 0 0.8rem; }
-.name { flex: 1; min-width: 0; height: 1.4rem; line-height: 1.4rem; font-size: 0.875rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sub { height: 1.7rem; line-height: 1.2rem; padding: 0 0.8rem; font-size: 0.775rem; color: var(--av-mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.name { flex: 1; min-width: 0; height: 1.4rem; line-height: 1.4rem; font-size: var(--t-md); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sub { height: 1.7rem; line-height: 1.2rem; padding: 0 0.8rem; font-size: var(--t-sm); color: var(--av-mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* A long name is cut short before this is. */
-.worn { flex: none; padding-left: 0.6rem; line-height: 1.4rem; font-size: 0.775rem; color: var(--p-primary-color); }
+.worn { flex: none; padding-left: 0.6rem; line-height: 1.4rem; font-size: var(--t-sm); color: var(--p-primary-color); }
 .brief .text { display: flex; align-items: center; height: 2.6rem; padding-bottom: 0.3rem; }
 .brief .head { flex: 1; min-width: 0; }
 .brief .sub { flex: none; height: auto; padding-left: 0; }
 .brief .sub:empty { display: none; }
-.plain .name { height: 1.9rem; font-size: 0.8rem; text-align: center; }
+.plain .name { height: 1.9rem; font-size: var(--t-sm); text-align: center; }
 </style>

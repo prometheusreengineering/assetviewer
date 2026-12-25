@@ -109,13 +109,13 @@ onMounted(() => {
 .inner { position: relative; min-height: 100%; display: flex; flex-direction: column; }
 .layer { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
 .top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.75rem var(--pad); }
-.top strong { font-size: 1.05rem; font-weight: 600; white-space: nowrap; }
+.top strong { font-size: var(--t-lg); font-weight: 500; white-space: nowrap; }
 .controls { flex: 0 1 15rem; min-width: 0; }
 .intro { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1.2rem 3rem; padding: clamp(1.5rem, 5vh, 3.5rem) var(--pad) clamp(1.75rem, 5vh, 3.5rem); }
 .start { flex: 0 1 26rem; }
 h1 { margin: 0; max-width: 18ch; font-size: clamp(2.2rem, 5vw, 4.2rem); font-weight: 500; line-height: 1.02; letter-spacing: -0.025em; text-wrap: balance; }
-.intro p { margin: 0 0 1.3rem; font-size: 1.1rem; line-height: 1.5; color: var(--av-soft); }
-.go { height: 3.1rem; padding: 0 1.4rem; }
+.intro p { margin: 0 0 1.3rem; font-size: var(--t-lg); line-height: 1.5; color: var(--av-soft); }
+.go { height: 3rem; padding: 0 1.4rem; }
 /* Divided like the cards of a category: hairlines, no boxes. */
 .cells { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--av-border); }
 .cell { display: flex; flex-direction: column; padding: 1.25rem var(--pad) 1.5rem; border-bottom: 1px solid var(--av-border); color: inherit; text-decoration: none; }
@@ -124,9 +124,9 @@ h1 { margin: 0; max-width: 18ch; font-size: clamp(2.2rem, 5vw, 4.2rem); font-wei
 .cell:focus-visible { outline: 2px solid var(--p-primary-color); outline-offset: -2px; }
 .pic { height: 13rem; margin-bottom: 1rem; display: grid; place-items: center; color: var(--av-mute); }
 .pic .pi { font-size: 1.8rem; }
-.txt strong { display: block; font-size: 1.4rem; font-weight: 500; }
-.txt small { display: block; margin-top: 0.2rem; font-size: 0.9rem; color: var(--av-mute); }
-.foot { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1.25rem 3rem; margin-top: auto; padding: 2rem var(--pad); font-size: 0.85rem; line-height: 1.55; color: var(--av-mute); }
+.txt strong { display: block; font-size: var(--t-xl); font-weight: 500; }
+.txt small { display: block; margin-top: 0.2rem; font-size: var(--t-md); color: var(--av-mute); }
+.foot { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1.25rem 3rem; margin-top: auto; padding: 2rem var(--pad); font-size: var(--t-sm); line-height: 1.55; color: var(--av-mute); }
 .foot p { flex: 1 1 20rem; margin: 0; max-width: 38rem; }
 .foot a { color: var(--av-soft); }
 .source { display: inline-flex; align-items: center; gap: 0.5rem; }

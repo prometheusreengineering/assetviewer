@@ -198,7 +198,7 @@ provideMinis(slotsEl, slotsLayer)
     <header class="top">
       <h1>Outfit <small class="count">{{ worn.length }} worn</small></h1>
       <div class="actions">
-        <Select v-if="emoteOptions.length" :model-value="emoteId" :options="emoteOptions" option-label="label" option-value="value" filter show-clear placeholder="Pose: standing" aria-label="Pose" :virtual-scroller-options="{ itemSize: 34 }" class="pose" @update:model-value="(v: string | null) => look.setEmote(v)" />
+        <Select v-if="emoteOptions.length" :model-value="emoteId" :options="emoteOptions" option-label="label" option-value="value" filter show-clear placeholder="Pose: standing" aria-label="Pose" :virtual-scroller-options="{ itemSize: 36 }" class="pose" @update:model-value="(v: string | null) => look.setEmote(v)" />
         <button type="button" class="btn main" :disabled="noRandom.size >= slots.length" title="Fill every slot whose dice is on with a random item" @click="randomize"><i class="pi pi-sparkles" />Random</button>
         <button type="button" class="btn" :disabled="!worn.length" @click="look.clear()">Clear</button>
         <button type="button" class="btn" :disabled="!worn.length" title="Keep these items as a collection" @click="saveLook"><i class="pi pi-bookmark" />Save look</button>
@@ -231,7 +231,7 @@ provideMinis(slotsEl, slotsLayer)
           </button>
           <button
             type="button"
-            class="btn square quiet dice"
+            class="btn small square quiet dice"
             :class="{ off: noRandom.has(s.id) }"
             :title="noRandom.has(s.id) ? 'Random leaves this slot alone: click to include it' : 'Random fills this slot: click to keep it as it is'"
             :aria-label="`Random fills ${s.label}`"
@@ -240,7 +240,7 @@ provideMinis(slotsEl, slotsLayer)
           >
             <i class="pi pi-sparkles" />
           </button>
-          <button type="button" class="btn square quiet off-btn" :disabled="!outfit[s.id]" title="Take off" :aria-label="`Take off ${s.label}`" @click="look.takeOff(s.id)"><i class="pi pi-times" /></button>
+          <button type="button" class="btn small square quiet off-btn" :disabled="!outfit[s.id]" title="Take off" :aria-label="`Take off ${s.label}`" @click="look.takeOff(s.id)"><i class="pi pi-times" /></button>
         </div>
         <div v-if="provider.armor" class="armor">
           <h2>Armor</h2>
@@ -266,17 +266,17 @@ provideMinis(slotsEl, slotsLayer)
 </template>
 
 <style scoped>
-.outfit { grid-row: 1 / -1; grid-column: 1 / -1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 332px; grid-template-rows: auto minmax(0, 1fr) auto; }
+.outfit { grid-row: 1 / -1; grid-column: 1 / -1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) var(--av-panel); grid-template-rows: auto minmax(0, 1fr) auto; }
 .top { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; padding: 0.75rem 1rem; border-bottom: 1px solid var(--av-border); }
-h1 { margin: 0; font-size: 1.5rem; font-weight: 500; white-space: nowrap; }
-h1 small { font-size: 0.9rem; font-weight: 450; color: var(--av-mute); }
+h1 { margin: 0; font-size: var(--t-xl); font-weight: 500; white-space: nowrap; }
+h1 small { font-size: var(--t-md); font-weight: 450; color: var(--av-mute); }
 .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-left: auto; }
 .pose { width: 11rem; }
 .stage { position: relative; min-height: 0; }
 .canvas { position: absolute; inset: 0 0 3.2rem; cursor: grab; }
 .canvas:active { cursor: grabbing; }
 .stage :deep(.help) { bottom: 1rem; }
-.busy { position: absolute; top: 1rem; right: 1rem; font-size: 1.3rem; color: var(--av-mute); }
+.busy { position: absolute; top: 1rem; right: 1rem; font-size: 1.5rem; color: var(--av-mute); }
 .err { position: absolute; top: 0; left: 1rem; color: var(--p-red-400); }
 .controls { position: absolute; left: 1rem; right: 3rem; bottom: 0.4rem; display: flex; flex-wrap: wrap; gap: 0 1.25rem; align-items: center; justify-content: center; }
 .scrub { width: 11rem; }
@@ -290,15 +290,14 @@ h1 small { font-size: 0.9rem; font-weight: 450; color: var(--av-mute); }
 .open:focus-visible { outline: 2px solid var(--p-primary-color); outline-offset: -2px; }
 .pic { width: 58px; height: 56px; font-size: 1rem; }
 .what { display: flex; flex-direction: column; min-width: 0; }
-.item { font-weight: 500; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cat { font-size: 0.8rem; color: var(--av-mute); }
-.dice, .off-btn { width: 2.1rem; height: 2.1rem; }
+.item { font-weight: 500; font-size: var(--t-md); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cat { font-size: var(--t-sm); color: var(--av-mute); }
 .dice { color: var(--p-primary-color); }
 .dice.off { color: var(--av-mute); opacity: 0.45; }
 .off-btn:disabled { visibility: hidden; }
-.note { margin: 0; padding: 0.8rem 1rem; font-size: 0.85rem; color: var(--av-soft); background: var(--av-card); border-bottom: 1px solid var(--av-border); }
+.note { margin: 0; padding: 0.8rem 1rem; font-size: var(--t-sm); color: var(--av-soft); background: var(--av-card); border-bottom: 1px solid var(--av-border); }
 .armor { padding: 1rem; }
-.armor h2 { margin: 0 0 0.6rem; font-size: 0.85rem; font-weight: 500; color: var(--av-mute); }
+.armor h2 { margin: 0 0 0.6rem; font-size: var(--t-sm); font-weight: 500; color: var(--av-mute); }
 .pieces { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; margin-bottom: 0.5rem; }
 .mode { width: 100%; }
 @media (max-width: 1100px) {

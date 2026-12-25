@@ -44,7 +44,7 @@ const clearAll = () => ((rules.value = []), (sorts.value = []), (search.value = 
 <template>
   <div class="bar">
     <slot name="title" />
-    <label class="find"><i class="pi pi-search" /><input v-model="search" type="search" placeholder="Search names" aria-label="Search names" class="search" /></label>
+    <label class="entry find"><i class="pi pi-search" /><input v-model="search" type="search" placeholder="Search" aria-label="Search names" class="search" /></label>
     <button type="button" class="btn sift" :class="{ on: rules.length || sorts.length, lift: open }" :aria-expanded="open" :disabled="!fields.length" @click="open = !open"><i class="pi pi-sliders-h" />Filter and sort<i class="pi pi-chevron-down chev" :class="{ up: open }" /></button>
     <slot />
   </div>
@@ -66,19 +66,15 @@ const clearAll = () => ((rules.value = []), (sorts.value = []), (search.value = 
 
 <style scoped>
 .bar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
-.find { display: flex; align-items: center; gap: 0.7rem; flex: 1 1 8rem; min-width: 0; height: 2.6rem; padding: 0 0.9rem; border-radius: 11px; background: var(--av-card); }
-.find:focus-within { outline: 2px solid var(--p-primary-color); }
-.find .pi { font-size: 0.85rem; color: var(--av-mute); }
-.search { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; font-size: 0.9rem; }
-.search::placeholder { color: var(--av-mute); }
+.find { flex: 1 1 8rem; }
 .chev { transition: transform 0.15s; }
 .chev.up { transform: rotate(180deg); }
-.chips { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin-top: 0.6rem; font-size: 0.85rem; }
-.chip { display: inline-flex; max-width: 100%; border-radius: 9px; background: var(--av-hover); }
-.chip button, .clear { min-height: 1.9rem; border: 0; border-radius: 9px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.chips { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin-top: 0.6rem; font-size: var(--t-md); }
+.chip { display: inline-flex; max-width: 100%; border-radius: var(--r-sm); background: var(--av-hover); }
+.chip button, .clear { min-height: var(--h-sm); border: 0; border-radius: var(--r-sm); background: none; color: inherit; font: inherit; cursor: pointer; }
 .lbl { min-width: 0; padding: 0 0.1rem 0 0.75rem; text-align: left; overflow-wrap: anywhere; }
-.x { flex: none; width: 1.9rem; }
-.x .pi { font-size: 0.65rem; color: var(--av-mute); }
+.x { flex: none; width: var(--h-sm); }
+.x .pi { font-size: 0.7rem; color: var(--av-mute); }
 .x:hover .pi { color: var(--av-text); }
 .clear { padding: 0 0.6rem; color: var(--av-mute); }
 .clear:hover { color: var(--av-text); }

@@ -2,12 +2,18 @@ html, body, #app { height: 100%; margin: 0; }
 /*
  * Theme tokens. bg: the page; card: a control or panel resting on it; hover: raised (a pressed tab, a secondary button);
  * border: hairlines; soft and mute: second and third level text;
- * thumb: scrollbars. panel: the width of the details beside the cards, less on a narrow window so cards keep room.
+ * thumb: scrollbars. well: a field in a popover or dialog. panel: the width of the details beside the cards, less on a narrow window so cards keep room.
  */
-:root { --av-bg: #fff; --av-card: #eef3f7; --av-hover: #dbe6f0; --av-border: #d3dde6; --av-text: #0f1a24; --av-soft: #2b3a48; --av-mute: #566675; --av-stage: #fff; --av-veil: rgb(15 26 36 / 0.45); --av-thumb: #b7c5d2; --av-panel: clamp(300px, 26vw, 374px); color-scheme: light; }
+:root { --av-bg: #fff; --av-card: #eef3f7; --av-hover: #dbe6f0; --av-border: #d3dde6; --av-text: #0f1a24; --av-soft: #2b3a48; --av-mute: #566675; --av-stage: #fff; --av-veil: rgb(15 26 36 / 0.45); --av-thumb: #b7c5d2; --av-well: #eef3f7; --av-panel: clamp(300px, 26vw, 374px); color-scheme: light; }
 /* Lying over the page it needn't leave room for the cards. */
 @media (max-width: 1100px) { :root { --av-panel: 374px; } }
-:root.app-dark { --av-bg: #000; --av-card: #0d0f13; --av-hover: #1a1f27; --av-border: #23272f; --av-text: #f8f8f8; --av-soft: #d3dae2; --av-mute: #8a96a3; --av-stage: #000; --av-veil: rgb(0 0 0 / 0.72); --av-thumb: #343b46; color-scheme: dark; }
+:root.app-dark { --av-bg: #000; --av-card: #0d0f13; --av-hover: #1a1f27; --av-border: #23272f; --av-text: #f8f8f8; --av-soft: #d3dae2; --av-mute: #8a96a3; --av-stage: #000; --av-veil: rgb(0 0 0 / 0.72); --av-thumb: #343b46; --av-well: #000; color-scheme: dark; }
+/*
+ * One scale for the whole app. t: text (xs: badges, sm: second lines and notes, md: controls, rows and values, lg: titles
+ * of a part, xl: titles of a page). h: height of a control, h-sm: of one in a list or among many. r: corners, likewise.
+ */
+:root { --t-xs: 0.75rem; --t-sm: 0.8rem; --t-md: 0.9rem; --t-lg: 1.1rem; --t-xl: 1.5rem; --h: 2.6rem; --h-sm: 2.25rem; --r: 11px; --r-sm: 9px; }
+b, strong { font-weight: 500; }
 body { background: var(--av-bg); color: var(--av-text); font-family: 'Space Grotesk Variable', system-ui, sans-serif; font-weight: 450; font-size: 0.9375rem; }
 code, pre { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; }
 * { box-sizing: border-box; }
@@ -28,7 +34,7 @@ code, pre { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; }
 /* Selected text uses the accent color. */
 ::selection { background: var(--p-primary-color); color: var(--p-primary-contrast-color); }
 /* Buttons. Plain ones are quiet; .main is the one action a view is for; .on is a pressed toggle. */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.6rem; height: 2.6rem; padding: 0 0.95rem; border: 0; border-radius: 11px; background: var(--av-card); color: var(--av-text); font: inherit; font-size: 0.9rem; font-weight: 500; white-space: nowrap; cursor: pointer; text-decoration: none; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.6rem; height: var(--h); padding: 0 0.95rem; border: 0; border-radius: var(--r); background: var(--av-card); color: var(--av-text); font: inherit; font-size: var(--t-md); font-weight: 500; white-space: nowrap; cursor: pointer; text-decoration: none; }
 .btn:hover:not(:disabled) { background: var(--av-hover); }
 .btn.lift { background: var(--av-hover); }
 .btn.lift:hover:not(:disabled) { background: var(--av-border); }
@@ -41,16 +47,43 @@ code, pre { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; }
 .btn.quiet:hover:not(:disabled) { background: var(--av-card); }
 .btn.on { background: var(--p-primary-color); color: var(--p-primary-contrast-color); }
 .btn.on:hover:not(:disabled) { background: var(--p-primary-hover-color); }
-.btn.square { width: 2.6rem; padding: 0; flex: none; }
+.btn.square { width: var(--h); padding: 0; flex: none; }
+.btn.small { height: var(--h-sm); border-radius: var(--r-sm); }
+.btn.small.square { width: var(--h-sm); }
 .btn:disabled { opacity: 0.45; cursor: default; }
-.btn:focus-visible, .switch-row:focus-within { outline: 2px solid var(--p-primary-color); outline-offset: 2px; }
-.btn .pi { font-size: 0.95rem; }
+.btn:focus-visible { outline: 2px solid var(--p-primary-color); outline-offset: 2px; }
+.btn .pi:not(.chev) { font-size: 0.95rem; }
+/* A field to type in: a label around an icon and an input. */
+.entry { display: flex; align-items: center; gap: 0.6rem; min-width: 0; height: var(--h); padding: 0 0.8rem; border-radius: var(--r); background: var(--av-card); cursor: text; }
+.entry.small { height: var(--h-sm); border-radius: var(--r-sm); }
+.entry:focus-within { outline: 2px solid var(--p-primary-color); }
+.entry .pi { flex: none; font-size: 0.85rem; color: var(--av-mute); }
+.entry input { flex: 1; width: 100%; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; font-size: var(--t-md); }
+.entry input::placeholder { color: var(--av-mute); }
+/* A choice between a few: one control with a pressed part. */
+.seg { display: inline-flex; flex-wrap: wrap; align-self: flex-start; padding: 3px; border-radius: var(--r); background: var(--av-card); }
+.seg button { min-width: 2.2rem; height: var(--h-sm); padding: 0 0.75rem; border: 0; border-radius: 8px; background: none; color: var(--av-mute); font: inherit; font-size: var(--t-md); font-weight: 500; cursor: pointer; }
+.seg button:hover { color: var(--av-text); }
+.seg button[aria-pressed='true'] { background: var(--av-border); color: var(--av-text); }
+.seg button:focus-visible { outline: 2px solid var(--p-primary-color); outline-offset: -2px; }
 /* What closes a dialog or a sheet. */
+/* PrimeVue's own controls in the same sizes. */
+:root .p-select, :root .p-inputtext { height: var(--h); font-size: var(--t-md); }
+:root .p-select { border-color: transparent; background: var(--av-card); box-shadow: none; }
+:root .p-select:not(.p-disabled):hover { background: var(--av-hover); }
+:root .p-inputtext { border-color: transparent; background: var(--av-well); box-shadow: none; }
+:root .p-select-label { align-content: center; font-size: var(--t-md); }
+:root .p-select-header .p-inputtext { height: var(--h-sm); }
+/* Without gaps: long lists count on entries of exactly itemSize. */
+:root .p-select-list { gap: 0; }
+:root .p-select-option { height: var(--h-sm); font-size: var(--t-md); }
+:root .p-menu-item-link { min-height: var(--h-sm); font-size: var(--t-md); font-weight: 450; }
+:root .p-dialog-title { font-size: var(--t-lg); font-weight: 500; }
 .close-icon { width: 1rem; height: 1rem; flex: none; }
-.p-dialog .p-dialog-close-button.p-button { width: 2.25rem; height: 2.25rem; border: 0; border-radius: 10px; background: var(--av-hover); color: var(--av-text); }
+.p-dialog .p-dialog-close-button.p-button { width: var(--h-sm); height: var(--h-sm); border: 0; border-radius: var(--r-sm); background: var(--av-hover); color: var(--av-text); }
 .p-dialog .p-dialog-close-button.p-button:hover { background: var(--av-border); color: var(--av-text); }
 /* A switch and its label. */
-.switch-row { display: inline-flex; align-items: center; gap: 0.65rem; min-height: 2.2rem; border-radius: 6px; font-size: 0.9rem; cursor: pointer; }
+.switch-row { display: inline-flex; align-items: center; gap: 0.6rem; min-height: var(--h-sm); font-size: var(--t-md); cursor: pointer; }
 /* A native checkbox drawn like PrimeVue's, for lists that show many at once. */
 .tick { appearance: none; width: 1.1rem; height: 1.1rem; margin: 0; display: block; border: 1px solid var(--av-mute); border-radius: 5px; background: var(--av-bg) center / 0.8rem no-repeat; cursor: pointer; }
 .tick:hover { border-color: var(--av-text); }

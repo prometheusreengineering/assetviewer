@@ -412,11 +412,11 @@ const imageName = () => `${slug()}.${(props.item?.fields.ext as string) || 'webp
             <label v-if="hasSound" class="switch-row" title="Play the emote's sounds"><ToggleSwitch v-model="sound" /> Sound</label>
           </div>
           <label v-if="states.some((s) => s !== 'idle' && s !== 'main')" class="field"><span>Animation</span><Select v-model="state" :options="stateOptions" option-label="label" option-value="value" class="state" /></label>
-          <label v-if="variants.length > 1" class="field"><span>Colour</span><Select v-model="variant" :options="variants" class="variant" /></label>
+          <label v-if="variants.length > 1" class="field"><span>Color</span><Select v-model="variant" :options="variants" class="variant" /></label>
           <label v-if="sides.length > 1" class="field"><span>Worn on</span><Select v-model="side" :options="sides" class="side" /></label>
           <label v-if="dressed && emoteOptions.length" class="field">
             <span>Pose</span>
-            <Select v-model="playerEmoteId" :options="emoteOptions" option-label="label" option-value="value" filter show-clear placeholder="Standing" :virtual-scroller-options="{ itemSize: 34 }" class="pose" />
+            <Select v-model="playerEmoteId" :options="emoteOptions" option-label="label" option-value="value" filter show-clear placeholder="Standing" :virtual-scroller-options="{ itemSize: 36 }" class="pose" />
           </label>
         </div>
         <Menu ref="downloadMenu" :model="downloadOptions" popup class="dl-menu">
@@ -462,29 +462,29 @@ const imageName = () => `${slug()}.${(props.item?.fields.ext as string) || 'webp
 .stage .fit { inset: 2.75rem; }
 .canvas { position: absolute; inset: 0; cursor: grab; }
 .canvas:active { cursor: grabbing; }
-.code { position: absolute; inset: 0; margin: 0; padding: 3rem 1.25rem 1rem; overflow: auto; font-size: 0.75rem; }
+.code { position: absolute; inset: 0; margin: 0; padding: 3rem 1.25rem 1rem; overflow: auto; font-size: var(--t-xs); }
 .busy { position: absolute; inset: 0; margin: auto; width: 1.5rem; height: 1.5rem; font-size: 1.5rem; color: var(--av-mute); }
-.err { position: absolute; inset: 0; margin: 0; padding: 1rem; display: grid; place-items: center; color: var(--p-red-400); font-size: 0.85rem; overflow-wrap: anywhere; }
+.err { position: absolute; inset: 0; margin: 0; padding: 1rem; display: grid; place-items: center; color: var(--p-red-400); font-size: var(--t-sm); overflow-wrap: anywhere; }
 .corner { position: absolute; top: 0.6rem; right: 0.6rem; z-index: 2; display: flex; gap: 0.25rem; }
 .body { padding: 0.5rem 1.25rem 1.5rem; }
-.title { margin: 0 0 0.9rem; font-size: 1.5rem; font-weight: 500; line-height: 1.2; overflow-wrap: anywhere; }
+.title { margin: 0 0 0.9rem; font-size: var(--t-xl); font-weight: 500; line-height: 1.2; overflow-wrap: anywhere; }
 .buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
 .buttons .btn { padding: 0 0.6rem; }
-.note { margin: 0.6rem 0 0; font-size: 0.85rem; color: var(--av-mute); }
+.note { margin: 0.6rem 0 0; font-size: var(--t-sm); color: var(--av-mute); }
 .play { display: flex; align-items: center; gap: 0.9rem; margin-bottom: 0.75rem; }
 .scrub { flex: 1; }
-.time { font-variant-numeric: tabular-nums; color: var(--av-mute); font-size: 0.8rem; white-space: nowrap; }
+.time { font-variant-numeric: tabular-nums; color: var(--av-mute); font-size: var(--t-sm); white-space: nowrap; }
 .options { display: flex; flex-direction: column; gap: 0.6rem; margin-top: 0.9rem; }
 .toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 0.1rem 0.5rem; }
-.field { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); align-items: center; gap: 0.5rem; font-size: 0.9rem; }
+.field { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); align-items: center; gap: 0.5rem; font-size: var(--t-md); }
 .field > span { color: var(--av-mute); }
-.dl-item { display: flex; align-items: center; gap: 0.75rem; padding: 0.55rem 0.9rem; cursor: pointer; }
+.dl-item { display: flex; align-items: center; gap: 0.75rem; padding: 0.55rem 0.8rem; cursor: pointer; }
 .dl-text { display: flex; flex-direction: column; }
-.dl-label { font-weight: 600; }
-.dl-sub { font-size: 0.8rem; color: var(--av-mute); }
-.info { margin: 1.75rem 0 0; font-size: 0.875rem; }
-.info h3 { margin: 0 0 0.6rem; font-size: 1.05rem; font-weight: 500; }
-.info h4 { margin: 1.4rem 0 0.5rem; font-size: 0.875rem; font-weight: 500; color: var(--av-soft); overflow-wrap: anywhere; }
+.dl-label { font-weight: 500; }
+.dl-sub { font-size: var(--t-sm); color: var(--av-mute); }
+.info { margin: 1.75rem 0 0; font-size: var(--t-md); }
+.info h3 { margin: 0 0 0.6rem; font-size: var(--t-lg); font-weight: 500; }
+.info h4 { margin: 1.4rem 0 0.5rem; font-size: var(--t-md); font-weight: 500; color: var(--av-soft); overflow-wrap: anywhere; }
 .info h3 + h4 { margin-top: 0; }
 .info dl { margin: 0; }
 .pair { display: flex; justify-content: space-between; gap: 1rem; padding: 0.6rem 0; border-top: 1px solid var(--av-border); }

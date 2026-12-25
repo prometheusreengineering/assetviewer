@@ -49,7 +49,7 @@ describe('catalog in the UI', () => {
 
   it('enriches fields for filtering', () => {
     expect(item('hats/testHat').fields).toMatchObject({ category: 'Hats', collection: 'Test', kind: 'Model', type: '3D', ext: 'webp', hasAnimation: true, model: true })
-    expect(item('hats/testHatBlue').fields).toMatchObject({ kind: 'Colour variant', variantOf: 'Test Hat', hasAnimation: true })
+    expect(item('hats/testHatBlue').fields).toMatchObject({ kind: 'Color variant', variantOf: 'Test Hat', hasAnimation: true })
     expect(item('boots/lonelyBoots').fields).toMatchObject({ type: '2D', model: false })
     // `animated` would make the UI read stacked-frame layouts; Dawn images animate natively
     expect(item('cloaks/testCape').fields.animated).toBeUndefined()
@@ -59,7 +59,7 @@ describe('catalog in the UI', () => {
     const keys = (c: string) => dp.fields(c).map((f) => f.key)
     expect(keys('hats')).toEqual(expect.arrayContaining(['name', 'category', 'collection', 'kind', 'width', 'height', 'variantOf', 'hasAnimation']))
     expect(keys('lang')).not.toContain('width')
-    expect(dp.fields('hats').find((f) => f.key === 'kind')!.options).toEqual(['Colour variant', 'Model'])
+    expect(dp.fields('hats').find((f) => f.key === 'kind')!.options).toEqual(['Color variant', 'Model'])
   })
 
   it('info rows', () => {

@@ -112,23 +112,23 @@ async function copy(path: string) {
 .intro, .rest { padding: 2.75rem var(--pad) 2rem; }
 .intro > *, .rest > * { max-width: 42rem; }
 h1 { margin: 0 0 1rem; max-width: 34rem; font-size: clamp(1.9rem, 3.4vw, 2.7rem); font-weight: 500; line-height: 1.1; text-wrap: balance; }
-.lead { margin: 0; font-size: 1.05rem; line-height: 1.5; color: var(--av-soft); }
+.lead { margin: 0; font-size: var(--t-lg); line-height: 1.5; color: var(--av-soft); }
 .msg, .again { margin-top: 1.25rem; }
 .folders { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); border-block: 1px solid var(--av-border); }
 .folders section { padding: 1.9rem var(--pad); box-shadow: 1px 0 var(--av-border), 0 1px var(--av-border); }
 .folders .got { background: var(--av-card); }
-h2 { margin: 0; font-size: 1.4rem; font-weight: 500; }
-h2 small { font-size: 0.9rem; font-weight: 450; color: var(--av-mute); }
-.where { display: flex; align-items: center; gap: 0.5rem; margin: 1.1rem 0 0.8rem; padding-left: 0.9rem; max-width: 30rem; border: 1px solid var(--av-border); border-radius: 12px; }
-.path { flex: 1; min-width: 0; font-size: 0.8rem; overflow-wrap: anywhere; user-select: all; }
+h2 { margin: 0; font-size: var(--t-xl); font-weight: 500; }
+h2 small { font-size: var(--t-md); font-weight: 450; color: var(--av-mute); }
+.where { display: flex; align-items: center; gap: 0.5rem; margin: 1.1rem 0 0.8rem; padding-left: 0.9rem; max-width: 30rem; border: 1px solid var(--av-border); border-radius: var(--r); }
+.path { flex: 1; min-width: 0; font-size: var(--t-sm); overflow-wrap: anywhere; user-select: all; }
 .pick, .go { display: flex; flex-wrap: wrap; align-items: center; gap: 0.9rem; }
-.picked { font-size: 0.9rem; }
+.picked { font-size: var(--t-md); }
 .picked.none { color: var(--av-mute); }
 .go { gap: 1.5rem; }
-.big { height: 3.1rem; padding: 0 1.4rem; }
+.big { height: 3rem; padding: 0 1.4rem; }
 .remember { display: flex; align-items: center; gap: 0.8rem; cursor: pointer; }
 .size { display: block; color: var(--av-mute); }
-.hint { margin: 1.25rem 0 0; font-size: 0.9rem; line-height: 1.55; color: var(--av-mute); }
+.hint { margin: 1.25rem 0 0; font-size: var(--t-md); line-height: 1.55; color: var(--av-mute); }
 .fallback { margin-top: 1.75rem; border-top: 1px solid var(--av-border); padding-top: 1rem; }
 .fallback summary { cursor: pointer; }
 .fallback .btn { margin-top: 1rem; }

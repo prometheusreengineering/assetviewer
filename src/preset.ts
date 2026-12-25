@@ -12,9 +12,7 @@ import progressbar from '@primeuix/themes/aura/progressbar'
 import progressspinner from '@primeuix/themes/aura/progressspinner'
 import ripple from '@primeuix/themes/aura/ripple'
 import select from '@primeuix/themes/aura/select'
-import selectbutton from '@primeuix/themes/aura/selectbutton'
 import slider from '@primeuix/themes/aura/slider'
-import togglebutton from '@primeuix/themes/aura/togglebutton'
 import toggleswitch from '@primeuix/themes/aura/toggleswitch'
 import tooltip from '@primeuix/themes/aura/tooltip'
 import virtualscroller from '@primeuix/themes/aura/virtualscroller'
@@ -49,8 +47,8 @@ const { primitive, semantic } = base as unknown as { primitive: { borderRadius: 
 
 export const preset = {
   ...base,
-  primitive: { ...primitive, borderRadius: { ...primitive.borderRadius, md: '10px', lg: '12px', xl: '18px' } },
+  primitive: { ...primitive, borderRadius: { ...primitive.borderRadius, md: '11px', lg: '12px', xl: '18px' } },
   semantic: { ...semantic, surface, primary: { ...semantic.primary, ...frost }, formField: { ...semantic.formField, paddingX: '0.8rem', paddingY: '0.55rem' } },
-  components: { badge, button, checkbox, dialog, inputtext, menu, message, popover, progressbar, progressspinner, ripple, select, selectbutton, slider, togglebutton, toggleswitch, virtualscroller },
+  components: { badge, button, checkbox, dialog, inputtext, menu, message, popover, progressbar, progressspinner, ripple, select, slider, toggleswitch, virtualscroller },
   directives: { tooltip },
 }

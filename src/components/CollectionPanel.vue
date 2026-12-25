@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { askText } from '../dialogs'
-import Button from 'primevue/button'
 import Checkbox from 'primevue/checkbox'
-import InputText from 'primevue/inputtext'
 import Popover from 'primevue/popover'
 import { computed, ref } from 'vue'
 import { useCollections } from '../collections'
@@ -72,7 +70,7 @@ async function create() {
 <template>
   <Popover ref="pop" @show="onShow" @hide="onHide">
     <div class="panel">
-      <InputText v-model="query" size="small" placeholder="Search collections" autofocus />
+      <label class="entry"><i class="pi pi-search" /><input v-model="query" type="search" placeholder="Search collections" aria-label="Search collections" autofocus /></label>
       <div class="list">
         <label v-for="r in rows" :key="r.id" class="row">
           <Checkbox :model-value="selected.includes(r.id)" binary @update:model-value="(v: boolean) => set(r.id, v)" />
@@ -80,15 +78,17 @@ async function create() {
         </label>
         <p v-if="!rows.length" class="none">No collections match.</p>
       </div>
-      <Button label="New collection…" icon="pi pi-plus" size="small" text @click="create" />
+      <button type="button" class="btn lift" @click="create"><i class="pi pi-plus" />New collection…</button>
     </div>
   </Popover>
 </template>
 
 <style scoped>
-.panel { display: flex; flex-direction: column; gap: 0.5rem; min-width: 15rem; }
+.panel { display: flex; flex-direction: column; gap: 0.5rem; width: 16rem; }
+.entry { background: var(--av-well); }
 .list { display: flex; flex-direction: column; max-height: 14rem; overflow-y: auto; }
-.row { display: flex; align-items: center; gap: 0.6rem; padding: 0.4rem 0.25rem; cursor: pointer; border-radius: 6px; }
+.row { display: flex; align-items: center; gap: 0.6rem; flex: none; min-height: var(--h-sm); padding: 0 0.8rem; cursor: pointer; border-radius: var(--r-sm); font-size: var(--t-md); }
+.row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row:hover { background: var(--av-hover); }
-.none { opacity: 0.6; margin: 0.4rem 0.25rem; font-size: 0.85rem; }
+.none { margin: 0.5rem 0.8rem; font-size: var(--t-md); color: var(--av-mute); }
 </style>

@@ -44,14 +44,14 @@ function pick(id: string) {
 </template>
 
 <style scoped>
-.switch, .opt { display: flex; align-items: center; gap: 0.75rem; width: 100%; padding: 0.6rem 0.8rem; border: 0; border-radius: 12px; background: var(--av-card); color: var(--av-text); font: inherit; text-align: left; cursor: pointer; }
+.switch, .opt { display: flex; align-items: center; gap: 0.75rem; width: 100%; padding: 0.6rem 0.8rem; border: 0; border-radius: var(--r); background: var(--av-card); color: var(--av-text); font: inherit; text-align: left; cursor: pointer; }
 .switch { min-height: 3rem; }
 .switch:hover, .opt:hover { background: var(--av-hover); }
 .switch:focus-visible, .opt:focus-visible { outline: 2px solid var(--p-primary-color); }
-.switch .pi { font-size: 0.75rem; }
+.switch .pi { font-size: 0.7rem; }
 .txt { display: flex; flex-direction: column; flex: 1; min-width: 0; }
-.txt strong { font-weight: 600; }
-.txt small { color: var(--av-mute); }
+.txt strong { font-weight: 500; }
+.txt small { font-size: var(--t-sm); color: var(--av-mute); }
 .opts { display: flex; flex-direction: column; gap: 0.2rem; width: 18rem; }
 .opt { background: none; }
 .opt.on { background: var(--av-hover); }

@@ -9,7 +9,6 @@ import { useRoute, useRouter } from 'vue-router'
 import { Grid, loadGrid } from '../components/grid'
 import GridPlaceholder from '../components/GridPlaceholder.vue'
 import FilterBar from '../components/FilterBar.vue'
-import SelectButton from 'primevue/selectbutton'
 import ToggleSwitch from 'primevue/toggleswitch'
 import { autoRotate } from '../viewPrefs'
 import ProviderSwitch from '../components/ProviderSwitch.vue'
@@ -130,9 +129,9 @@ onBeforeUnmount(() => {
 const onlySaved = ref(false)
 // Grid of cards or a compact list; remembered across categories.
 const VIEWS = [
-  { value: 'grid', icon: 'pi pi-th-large', title: 'Grid view' },
-  { value: 'list', icon: 'pi pi-list', title: 'List view' },
-]
+  { value: 'grid', title: 'Grid view' },
+  { value: 'list', title: 'List view' },
+] as const
 const view = ref<'grid' | 'list'>('grid')
 try {
   if (localStorage.getItem('assetviewer.view') === 'list') view.value = 'list'
@@ -574,7 +573,9 @@ async function wearAll() {
           <Menu ref="manage" :model="manageItems" popup class="manage" />
           <Popover ref="viewPop">
             <div class="view-options">
-              <SelectButton v-model="view" :options="VIEWS" option-value="value" option-label="title" :allow-empty="false" aria-label="View" />
+              <div class="seg" role="group" aria-label="View">
+                <button v-for="o in VIEWS" :key="o.value" type="button" :aria-pressed="view === o.value" @click="view = o.value">{{ o.title }}</button>
+              </div>
               <label v-if="view === 'grid'" class="zoom"><span>Cards per row <b>{{ cols }}</b></span><Slider v-model="cols" :min="2" :max="12" class="slider" aria-label="Cards per row" /></label>
               <label v-if="view === 'grid'" class="switch-row" title="Everywhere models are shown">Rotate models<ToggleSwitch v-model="autoRotate" /></label>
             </div>
@@ -590,7 +591,7 @@ async function wearAll() {
 .side { width: 244px; flex: none; display: flex; flex-direction: column; gap: 0.6rem; padding: 0.75rem; border-right: 1px solid var(--av-border); }
 .side-top { display: flex; gap: 0.4rem; }
 .side-switch { flex: 1; min-width: 0; }
-.home-link { width: 3rem; height: 3rem; border-radius: 12px; }
+.btn.home-link { width: 3rem; height: 3rem; }
 /* Only a wrapper for the phone layout; on a desktop its children are the sidebar's own rows. */
 .side-body { display: contents; }
 .menu-toggle { display: none; }
@@ -599,22 +600,22 @@ async function wearAll() {
 .pinned { position: relative; flex: none; }
 .layer { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
 nav { display: flex; flex-direction: column; gap: 1px; }
-.row { display: flex; align-items: center; gap: 0.6rem; width: 100%; min-height: 2.2rem; padding: 0 0.7rem; border: 0; border-radius: 10px; background: none; color: var(--av-soft); font: inherit; font-size: 0.9rem; text-align: left; text-decoration: none; cursor: pointer; }
+.row { display: flex; align-items: center; gap: 0.6rem; width: 100%; min-height: var(--h-sm); padding: 0 0.7rem; border: 0; border-radius: var(--r-sm); background: none; color: var(--av-soft); font: inherit; font-size: var(--t-md); text-align: left; text-decoration: none; cursor: pointer; }
 .row:hover { background: var(--av-card); }
 .row.on { background: var(--av-hover); color: var(--av-text); }
 .row:focus-visible, .heading:focus-visible { outline: 2px solid var(--p-primary-color); outline-offset: -2px; }
 .label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.num { font-size: 0.8rem; color: var(--av-mute); font-variant-numeric: tabular-nums; }
-.look { min-height: 3.9rem; background: var(--av-card); color: var(--av-text); font-weight: 500; }
+.num { font-size: var(--t-sm); color: var(--av-mute); font-variant-numeric: tabular-nums; }
+.look { min-height: 3.9rem; border-radius: var(--r); background: var(--av-card); color: var(--av-text); font-weight: 500; }
 .look:hover { background: var(--av-hover); }
 .look .pic { width: 2.6rem; height: 3.5rem; }
-.look small { display: block; font-size: 0.8rem; font-weight: 450; color: var(--av-mute); }
-.heading { display: flex; align-items: center; gap: 0.5rem; width: 100%; margin: 0.8rem 0 0.2rem; padding: 0.2rem 0.6rem; border: 0; border-radius: 8px; background: none; color: var(--av-mute); font: inherit; font-size: 0.8rem; font-weight: 450; text-align: left; }
+.look small { display: block; font-size: var(--t-sm); font-weight: 450; color: var(--av-mute); }
+.heading { display: flex; align-items: center; gap: 0.5rem; width: 100%; margin: 0.8rem 0 0.2rem; padding: 0.2rem 0.7rem; border: 0; border-radius: var(--r-sm); background: none; color: var(--av-mute); font: inherit; font-size: var(--t-sm); font-weight: 450; text-align: left; }
 button.heading { cursor: pointer; }
-.heading .pi { font-size: 0.65rem; }
+.heading .pi { font-size: 0.7rem; }
 .new { color: var(--av-mute); }
-.wait-files { margin: 0.75rem 0.6rem; font-size: 0.875rem; line-height: 1.45; color: var(--av-mute); }
-.menu-wait { display: flex; flex-direction: column; gap: 1.1rem; padding: 0.9rem 0.6rem; }
+.wait-files { margin: 0.75rem 0.7rem; font-size: var(--t-md); line-height: 1.45; color: var(--av-mute); }
+.menu-wait { display: flex; flex-direction: column; gap: 1.1rem; padding: 0.9rem 0.7rem; }
 .menu-wait i { height: 1rem; border-radius: 5px; background: var(--av-card); }
 .menu-wait i:nth-child(3n) { width: 70%; }
 /* Header, items and selection bar in one column; the details panel beside all three (see CosmeticGrid). */
@@ -623,12 +624,12 @@ section.main { position: relative; flex: 1; min-width: 0; min-height: 0; display
 @media (min-width: 1101px) { section.main.items { grid-template-columns: minmax(0, 1fr) var(--av-panel); } }
 .center { grid-area: 1 / 1 / -1 / -1; display: grid; place-items: center; }
 .m { grid-column: 1 / -1; margin: 1rem; }
-.toolbar { grid-column: 1; grid-row: 1; --pad-x: 1rem; --pad-y: 0.7rem; padding: var(--pad-y) var(--pad-x); border-bottom: 1px solid var(--av-border); }
-.title { margin: 0 0.5rem 0 0; display: flex; align-items: baseline; gap: 0.5rem; min-width: 0; font-size: 1.5rem; font-weight: 500; }
+.toolbar { grid-column: 1; grid-row: 1; --pad-x: 1rem; --pad-y: 0.75rem; padding: var(--pad-y) var(--pad-x); border-bottom: 1px solid var(--av-border); }
+.title { margin: 0 0.5rem 0 0; display: flex; align-items: baseline; gap: 0.5rem; min-width: 0; font-size: var(--t-xl); font-weight: 500; }
 .title .text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.count { font-size: 0.875rem; font-weight: 450; color: var(--av-mute); white-space: nowrap; }
-.view-options { display: flex; flex-direction: column; gap: 0.9rem; width: 15rem; padding: 0.25rem; }
-.zoom { display: flex; flex-direction: column; gap: 0.45rem; font-size: 0.9rem; }
+.count { font-size: var(--t-md); font-weight: 450; color: var(--av-mute); white-space: nowrap; }
+.view-options { display: flex; flex-direction: column; gap: 0.9rem; width: 16rem; }
+.zoom { display: flex; flex-direction: column; gap: 0.45rem; font-size: var(--t-md); }
 .zoom span { display: flex; justify-content: space-between; }
 /* The handle is centred on the ends of its track, so the track is shorter and its ends drawn on: all edges line up. */
 .slider.p-slider { width: auto; margin: 0 10px; }
@@ -638,8 +639,8 @@ section.main { position: relative; flex: 1; min-width: 0; min-height: 0; display
 .slider :deep(.p-slider-handle) { z-index: 1; }
 .slider :deep(.p-slider-range) { z-index: 1; }
 .view-options .switch-row { justify-content: space-between; }
-.view-options :deep(.p-selectbutton) { display: flex; }
-.view-options :deep(.p-togglebutton) { flex: 1; }
+.view-options .seg { align-self: stretch; background: var(--av-well); }
+.view-options .seg button { flex: 1; }
 @media (max-width: 768px) {
   .layout { flex-direction: column; }
   .side { width: 100%; flex-direction: row; flex-wrap: wrap; align-items: stretch; gap: 0.5rem; padding: 0.5rem; border-right: 0; border-bottom: 1px solid var(--av-border); }
