@@ -6,7 +6,7 @@ export const router = createRouter({
   history: createWebHashHistory(),
   routes: [
     { path: '/', redirect: '/lunar' },
-    { path: '/:provider(lunar|dawn|essential)/:category?', component: ProviderView, props: true },
+    { path: '/:provider(lunar|dawn|essential|polyplus|laby)/:category?', component: ProviderView, props: true },
     // Anything else would render nothing but the footer.
     { path: '/:pathMatch(.*)*', redirect: '/lunar' },
   ],

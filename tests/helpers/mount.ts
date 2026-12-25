@@ -11,7 +11,7 @@ export function testRouter() {
     history: createMemoryHistory(),
     routes: [
       { path: '/', redirect: '/lunar' },
-      { path: '/:provider(lunar|dawn|essential)/:category?', component: ProviderView, props: true },
+      { path: '/:provider(lunar|dawn|essential|polyplus|laby)/:category?', component: ProviderView, props: true },
       { path: '/:pathMatch(.*)*', redirect: '/lunar' },
     ],
   })

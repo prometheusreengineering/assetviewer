@@ -12,6 +12,8 @@ const options = [
   { id: 'lunar', label: providers.lunar!.name, desc: 'Cosmetics, emotes and resources from the Lunar Client CDN', icon: 'pi pi-moon' },
   { id: 'dawn', label: providers.dawn!.name, desc: 'Cosmetics from the Dawn Client asset CDN', icon: 'pi pi-sun' },
   { id: 'essential', label: providers.essential!.name, desc: 'Cosmetics from your own files', icon: 'pi pi-box' },
+  { id: 'polyplus', label: providers.polyplus!.name, desc: 'Cosmetics and emotes from the PolyPlus catalog', icon: 'pi pi-plus-circle' },
+  { id: 'laby', label: providers.laby!.name, desc: 'Cosmetics and emotes from the LABY.net catalog', icon: 'pi pi-star' },
 ]
 const current = computed(() => options.find((o) => o.id === props.provider) ?? options[0]!)
 function pick(id: string) {
