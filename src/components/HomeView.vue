@@ -28,7 +28,7 @@ onMounted(() => describePage('/'))
       <h1>Find any <em>cosmetic.</em></h1>
       <form class="field" role="search" @submit.prevent="search">
         <i class="pi pi-search" />
-        <input v-model="text" type="search" enterkeyhint="search" placeholder="Try wings" aria-label="Search every client" spellcheck="false" autocomplete="off" @focus.once="ready" />
+        <input v-model="text" type="search" enterkeyhint="search" placeholder="Try dragon" aria-label="Search every client" spellcheck="false" autocomplete="off" @focus.once="ready" />
         <button type="submit" class="btn main big">Search</button>
       </form>
       <p class="lead">Six Minecraft clients in one 3D viewer. Or start with one of them:</p>
