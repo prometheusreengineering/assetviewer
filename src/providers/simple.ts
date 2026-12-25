@@ -95,7 +95,7 @@ export function simpleProvider<E extends SimpleEntry>(spec: SimpleSpec<E>): Simp
     categories(): CategoryDef[] {
       const counts = new Map<string, number>()
       for (const e of entries()) counts.set(e.item.category, (counts.get(e.item.category) ?? 0) + 1)
-      const defs: CategoryDef[] = [{ id: EVERYTHING, count: entries().length, label: 'Everything', icon: 'pi-th-large', group: '' }]
+      const defs: CategoryDef[] = [{ id: EVERYTHING, count: entries().length, label: 'All', icon: 'pi-th-large', group: '' }]
       for (const [id, label, icon, group] of spec.categories) if (counts.has(id)) defs.push({ id, label, icon, group, count: counts.get(id)! })
       if (spec.dress) defs.push({ id: OUTFIT, count: entries().filter((e) => e.wearable).length, label: 'Outfit builder', icon: 'pi-user-edit', group: 'Tools' })
       return defs

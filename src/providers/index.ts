@@ -6,6 +6,7 @@ import type { CosmeticProvider } from './types'
 
 // Each provider's code (and three.js with it) is its own download, fetched when its page opens.
 const loaders: Record<string, () => Promise<CosmeticProvider>> = {
+  all: () => import('./all').then((m) => m.allProvider),
   lunar: () => import('./lunar').then((m) => m.lunarProvider),
   dawn: () => import('./dawn').then((m) => m.dawnProvider),
   essential: () => import('./essential').then((m) => m.essentialProvider),

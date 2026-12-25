@@ -185,7 +185,7 @@ export const dawnProvider: CosmeticProvider = {
   categories(): CategoryDef[] {
     const counts = new Map<string, number>()
     for (const e of catalog!.entries) counts.set(e.item.category, (counts.get(e.item.category) ?? 0) + 1)
-    const defs: CategoryDef[] = [{ id: EVERYTHING, count: catalog!.entries.length, label: 'Everything', icon: 'pi-th-large', group: '' }]
+    const defs: CategoryDef[] = [{ id: EVERYTHING, count: catalog!.entries.length, label: 'All', icon: 'pi-th-large', group: '' }]
     // Emotes aren't outfit slots (the builder's slots are the "Cosmetics" groups).
     for (const [id, [label, icon]] of Object.entries(DAWN_CATEGORIES)) if (counts.has(id)) defs.push({ id, label, icon, count: counts.get(id)!, group: id === EMOTES ? 'Emotes' : 'Cosmetics (3D)' })
     for (const [id, [label, icon]] of Object.entries(DAWN_RESOURCES)) if (counts.has(id)) defs.push({ id, label, icon, count: counts.get(id)!, group: 'Resources' })

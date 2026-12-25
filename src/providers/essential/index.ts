@@ -542,7 +542,7 @@ export const essentialProvider: CosmeticProvider = {
     if (!catalog) return []
     const counts = new Map<string, number>()
     for (const e of catalog.entries) counts.set(e.item.category, (counts.get(e.item.category) ?? 0) + 1)
-    const defs: CategoryDef[] = [{ id: EVERYTHING, count: catalog.entries.length, label: 'Everything', icon: 'pi-th-large', group: '' }]
+    const defs: CategoryDef[] = [{ id: EVERYTHING, count: catalog.entries.length, label: 'All', icon: 'pi-th-large', group: '' }]
     for (const [b, [label, icon]] of Object.entries(ESSENTIAL_CATEGORIES)) {
       const id = categoryId(b)
       // Emotes, effects and icons aren't wearable models (yet), so they are not outfit slots.
@@ -577,6 +577,7 @@ export const essentialProvider: CosmeticProvider = {
   itemById: (id) => byId.get(id)?.item,
 
   emoteCategory: 'emote',
+  wornAs: () => ({ kind: 'essential' }),
   armor: true,
 
   async exclusions(item) {

@@ -104,6 +104,14 @@ export interface DressOptions {
   armorMode?: ArmorMode
 }
 
+/** A provider among all of them: how many items it brings, or why it doesn't. */
+export interface ProviderSource {
+  id: string
+  name: string
+  count: number
+  state: 'ready' | 'connect' | 'failed'
+}
+
 export interface CosmeticProvider {
   id: string
   name: string
@@ -126,6 +134,12 @@ export interface CosmeticProvider {
   dressPlayer?(items: CosmeticItem[], emote?: CosmeticItem, opts?: DressOptions): Promise<LoadedModel>
   /** The category whose items are poses in the outfit builder (default `emotes`; null = no poses). */
   emoteCategory?: string | null
+  /** The poses the outfit builder offers, if not all items of `emoteCategory`. */
+  poses?(): CosmeticItem[]
+  /** How an item is put on a player together with other providers' items (see Wearable in lunar/dress.ts). */
+  wornAs?(item: CosmeticItem): { kind: string; morph?: unknown } | undefined
+  /** The providers this one is made of. */
+  sources?(): ProviderSource[]
   /** Outfit rules: the categories `item` can't be worn together with (Essential MUTUALLY_EXCLUSIVE). */
   exclusions?(item: CosmeticItem): Promise<string[]>
   /** The outfit builder offers armor (drawn stand-ins) and the provider's armor rules. */

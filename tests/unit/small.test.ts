@@ -74,7 +74,7 @@ describe('config and providers', () => {
     for (const h of LUNAR_INDEXES) expect(h).toMatch(/^[0-9a-f]{40}$/)
   })
   it('registers the providers by id, each in place once loaded', async () => {
-    expect(Object.keys(providers)).toEqual(['lunar', 'dawn', 'essential', 'polyplus', 'laby', 'badlion'])
+    expect(Object.keys(providers)).toEqual(['all', 'lunar', 'dawn', 'essential', 'polyplus', 'laby', 'badlion'])
     for (const p of Object.values(providers)) expect(p.items('everything')).toEqual([])
     await Promise.all(Object.keys(providers).map(loadProvider))
     expect(providers.lunar).toBe(lunarProvider)
