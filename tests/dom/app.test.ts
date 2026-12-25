@@ -85,7 +85,7 @@ describe('app shell', () => {
     await settle(20)
     expect(router.currentRoute.value.path).toBe('/')
     expect($('.side')).toBeNull()
-    expect($$('.home .cell strong').map((e) => e.textContent)).toEqual(['Lunar Client', 'Dawn Client', 'Essential Mod', 'PolyPlus', 'Laby Client', 'Badlion Client'])
+    expect($$('.home .cell strong').map((e) => e.textContent)).toEqual(['Lunar Client', 'Dawn Client', 'Essential', 'PolyPlus', 'Laby Client', 'Badlion Client'])
     press($$('.home .cell')[0])
     await loaded()
     expect(router.currentRoute.value.path).toBe('/lunar/everything')
@@ -117,7 +117,7 @@ describe('app shell', () => {
 
   it('essential asks for the folder of the viewer first', async () => {
     await open('/essential')
-    expect($('.setup h1')!.textContent).toBe('Essential Mod cosmetics from your own files')
+    expect($('.setup h1')!.textContent).toBe('Essential cosmetics from your own files')
     expect($('.setup')!.textContent).toContain('nothing is uploaded')
   })
 

@@ -51,7 +51,7 @@ export const essentialState = ref<LocalState & { items: number; files: number }>
 
 /** Reads the dumps of `f` and makes them the catalog. */
 export async function connect(f: Partial<EssentialFolders>): Promise<void> {
-  if (!f.dumps) throw new Error('No Essential Mod dumps found in that folder (expected prometheus/essential/dumps).')
+  if (!f.dumps) throw new Error('No Essential dumps found in that folder (expected prometheus/essential/dumps).')
   const c = buildEssentialCatalog(await readDumps(f.dumps))
   if (!c.entries.length) throw new Error('The dumps folder has no cosmetics.')
   folders = { dumps: f.dumps, cache: f.cache }
@@ -517,8 +517,8 @@ export const essentialProvider: CosmeticProvider = {
     state: essentialState,
     needed: () => !catalog,
     disconnect: forget,
-    title: 'Essential Mod cosmetics from your own files',
-    lead: "Essential Mod has no public cosmetics index, and this site hosts none of its files. Choose two folders from your Minecraft install instead: the cosmetic dumps written by the Prometheus patch and Essential Mod's own cosmetic cache. They are read right here in your browser; nothing is uploaded.",
+    title: 'Essential cosmetics from your own files',
+    lead: "Essential has no public cosmetics index, and this site hosts none of its files. Choose two folders from your Minecraft install instead: the cosmetic dumps written by the Prometheus patch and Essential's own cosmetic cache. They are read right here in your browser; nothing is uploaded.",
     hint: 'Files missing from the cache are downloaded from the address in your own dump.',
     folders: [
       { id: 'dumps', label: 'Dumps folder', path: '%APPDATA%\\.minecraft\\prometheus\\essential\\dumps' },
