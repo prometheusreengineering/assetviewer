@@ -305,6 +305,9 @@ async function sha1(buf: ArrayBuffer) {
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('')
 }
 
+/** The index as it is served (details). */
+export const loadDawnIndex = async () => JSON.parse(new TextDecoder().decode(await getFreshBuffer(DAWN_BASE + INDEX_PATH))) as DawnIndexEntry[]
+
 export async function loadDawnCatalog(): Promise<DawnCatalog> {
   const buf = await getFreshBuffer(DAWN_BASE + INDEX_PATH)
   const index = JSON.parse(new TextDecoder().decode(buf)) as DawnIndexEntry[]

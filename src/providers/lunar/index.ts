@@ -18,6 +18,7 @@ import { dressPlayer, NECK, type Wearable } from './dress'
 import { emoteSources, loadEmote, loneEffects } from './emotes'
 import { humanize, PREFIX, RESOURCE_CATEGORIES, type LunarCatalog, type LunarEntry } from './catalog'
 import { COSMETIC_LABELS, RESOURCE_LABELS } from './labels'
+import { lunarSource, referencesIn } from './source'
 
 export { COSMETIC_LABELS, enrich, RESOURCE_LABELS } from './labels'
 
@@ -27,6 +28,8 @@ export const EVERYTHING = 'everything'
 // Fully covered by the Emotes category (icons, props, body, actions); still listed under All files.
 const HIDDEN_CATEGORIES = new Set(['emote_icons', 'emote_textures', 'emote_data'])
 export const OUTFIT = 'outfit'
+/** How the viewer draws each kind of item (details). */
+const DRAWN: Partial<Record<LunarEntry['kind'], string>> = { gek: 'Its own model', obj: 'A shared hat or body model', wing2d: 'The dragon wing model', cloak: 'The cape model', emote: 'A player' }
 
 let owners: Map<string, LunarEntry> | undefined
 let folderSizes: Map<string, number> | undefined
@@ -570,18 +573,7 @@ export const lunarProvider: CosmeticProvider = {
     }
     await add(e.path)
     if (e.kind === 'gek') {
-      // Every "lunar:..." reference in the gek (models, textures, animations, extras).
-      const refs: string[] = []
-      const walk = (v: unknown) => {
-        if (typeof v === 'string' && v.startsWith('lunar:')) refs.push(v)
-        else if (v && typeof v === 'object') {
-          // A `model` map has the geometry paths as keys (values are conditions).
-          if (!Array.isArray(v)) for (const k of Object.keys(v)) if (k.startsWith('lunar:')) refs.push(k)
-          for (const x of Object.values(v)) walk(x)
-        }
-      }
-      walk(await getFileJson(hashOf(e.path)))
-      for (const r of refs) await add(r)
+      for (const r of referencesIn(await getFileJson(hashOf(e.path)))) await add(r)
     } else if (e.kind === 'obj') {
       const objPath = catalog!.objs.get(e.modelKey)
       if (objPath) await add(objPath.slice(PREFIX.length))
@@ -654,6 +646,26 @@ export const lunarProvider: CosmeticProvider = {
 
   stats: () => ({ items: catalog!.entries.length, files: catalog!.files.size, indexes: LUNAR_INDEXES }),
 
+  source: async (item) => {
+    const e = byId.get(item.id)
+    return e ? lunarSource(catalog!, e) : []
+  },
+  repeats: () => ({
+    ID: 'ID',
+    Released: 'Released at',
+    Themes: 'Tags',
+    Colors: 'Colors',
+    Looping: 'Looping',
+    Author: 'Author',
+    Morph: 'Morph',
+    Animated: 'Animated',
+    Special: 'Special',
+    Description: 'Description',
+    'Particle effect': 'Particle effect',
+    Source: 'Path',
+    Path: 'Path',
+  }),
+
   info: (item) => {
     const e = byId.get(item.id)
     if (!e) return {}
@@ -663,6 +675,8 @@ export const lunarProvider: CosmeticProvider = {
     const rows: Record<string, string | undefined> = {
       Type: f.type === '3D' ? '3D model' : f.type === '2D' ? '2D image' : 'File',
       Category: (COSMETIC_LABELS[item.category] ?? RESOURCE_LABELS[item.category])?.[0] ?? item.category,
+      'Drawn as': DRAWN[e.kind],
+      'Shared model': e.kind === 'obj' ? e.modelKey : undefined,
       ID: f.id !== undefined ? String(f.id) : undefined,
       Released: typeof f.released === 'number' ? new Date(f.released).toISOString().slice(0, 10) : undefined,
       Themes: list(f.themes),

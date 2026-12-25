@@ -18,7 +18,7 @@ import { lunarHashOf } from '../lunar'
 import { dressPlayer } from '../lunar/dress'
 import { describe } from '../meta'
 import type { CategoryDef, CosmeticItem, CosmeticProvider, DownloadFile, DressOptions, FieldDef, LoadedModel } from '../types'
-import { buildEssentialCatalog, categoryId, ESSENTIAL_CATEGORIES, orderVariants, type EssentialCatalog, type EssentialEntry } from './catalog'
+import { buildEssentialCatalog, categoryId, dumpDetails, ESSENTIAL_CATEGORIES, orderVariants, type EssentialCatalog, type EssentialEntry } from './catalog'
 import { armorHiddenBones, blockedArmor, boneSide, defaultSide, exclusiveCategories, hiddenBones, sidesOf, type ArmorPiece } from './rules'
 import { buildEmote, emoteSequence, type EmoteOutfit, type EssentialEmoteFile } from './emote'
 import type { SoundDefinitions } from './sounds'
@@ -616,6 +616,18 @@ export const essentialProvider: CosmeticProvider = {
 
   stats: () => ({ items: catalog?.entries.length ?? 0, files: catalog?.files ?? 0, indexes: [] }),
 
+  source: async (item) => {
+    const e = byId.get(item.id)
+    if (!e) return []
+    const settings = await settingsOf(e)
+    return [
+      { title: 'Cosmetic', data: dumpDetails(e.raw) },
+      ...(settings === undefined ? [] : [{ title: 'Inside settings.json', data: settings }]),
+      ...Object.entries(e.raw.q ?? {}).map(([path, f]) => ({ title: path, data: { url: f?.a, sha256: f?.b } })),
+    ]
+  },
+  repeats: () => ({ ID: 'ID', Rarity: 'Rarity', Price: 'Price' }),
+
   info(item: CosmeticItem) {
     const f = item.fields
     const list = (v: unknown) => (Array.isArray(v) && v.length ? v.join(', ') : undefined)
@@ -626,7 +638,11 @@ export const essentialProvider: CosmeticProvider = {
       Themes: list(f.themes),
       Collections: list(f.collections),
       Variants: list(f.variants),
+      Flags: list(f.flags),
       Slots: list(f.slots),
+      'Glowing layer': f.glow ? 'Yes' : undefined,
+      'Model for slim arms': byId.get(item.id)?.geometryAlex ? 'Yes' : undefined,
+      'Hides parts of the skin': byId.get(item.id)?.skinMask ? 'Yes' : undefined,
       Animated: f.hasAnimation ? 'Yes' : undefined,
       Files: typeof f.files === 'number' ? String(f.files) : undefined,
       ID: item.id,

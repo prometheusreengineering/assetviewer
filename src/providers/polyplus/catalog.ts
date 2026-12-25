@@ -36,6 +36,8 @@ export interface PolyVariant {
 export interface PolyEntry extends SimpleEntry {
   type: string
   variants: PolyVariant[]
+  /** The catalog's own entry. */
+  raw: ApiCosmetic
 }
 
 /** API type -> sidebar entry. Unknown types get a category of their own name. */
@@ -92,7 +94,7 @@ export function buildPolyCatalog(api: { cosmetics?: ApiCosmetic[] }): SimpleCata
       thumb: c.type === 'emote' && variants[0]!.cover ? 'image' : undefined,
       fields: { variants: variants.length, variantNames: variants.map((v) => v.name).join(', ') },
     }
-    entries.push({ item, type: c.type, variants, wearable: c.type !== 'emote' })
+    entries.push({ item, type: c.type, variants, raw: c, wearable: c.type !== 'emote' })
   }
   entries.sort((a, b) => a.item.name.localeCompare(b.item.name))
   return { entries, files }

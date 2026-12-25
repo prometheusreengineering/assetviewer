@@ -13,8 +13,8 @@ import { CAPE_GEO, CAPE_ON_PLAYER, lunarHashOf } from '../lunar'
 import { dressPlayer } from '../lunar/dress'
 import { takeCatalog } from '../catalogs'
 import { describe } from '../meta'
-import type { CategoryDef, CosmeticItem, CosmeticProvider, DownloadFile, FieldDef, IndexedFile, LoadedModel } from '../types'
-import { DAWN_CATEGORIES, DAWN_RESOURCES, EMOTE_BONES, EMOTES, dawnUrl, type DawnCatalog, type DawnEntry } from './catalog'
+import type { CategoryDef, CosmeticItem, CosmeticProvider, DownloadFile, FieldDef, IndexedFile, LoadedModel, SourceGroup } from '../types'
+import { DAWN_CATEGORIES, DAWN_RESOURCES, EMOTE_BONES, EMOTES, dawnUrl, loadDawnIndex, type DawnCatalog, type DawnEntry } from './catalog'
 
 export { normalizeAnims }
 export const EVERYTHING = 'everything'
@@ -135,6 +135,9 @@ function blobUrl(path: string): Promise<string> {
   }
   return p
 }
+
+/** The index with every field (details), once it was asked for. */
+let rawIndex: ReturnType<typeof loadDawnIndex> | undefined
 
 /** The item's files plus the shared ones its model is drawn with (a variant's borrowed geometry, the flat shield). */
 function sourcePaths(e: DawnEntry): string[] {
@@ -305,6 +308,22 @@ export const dawnProvider: CosmeticProvider = {
   },
 
   stats: () => ({ items: catalog!.entries.length, files: catalog!.files.size, indexes: catalog!.indexHash ? [catalog!.indexHash] : [] }),
+
+  source: async (item) => {
+    const e = byId.get(item.id)
+    if (!e) return []
+    const paths = sourcePaths(e)
+    rawIndex ??= loadDawnIndex()
+    rawIndex.catch(() => (rawIndex = undefined))
+    const index = await rawIndex
+    const groups: SourceGroup[] = index.filter((f) => paths.includes(f.name)).map((f) => ({ title: f.name.split('/').pop()!, data: f }))
+    if (e.meta) {
+      const data: unknown = await fetchJson(e.meta).catch(() => undefined)
+      if (data !== undefined) groups.push({ title: `Inside ${e.meta.split('/').pop()}`, data })
+    }
+    return groups
+  },
+  repeats: () => ({ Path: 'Name' }),
 
   info(item) {
     const e = byId.get(item.id)

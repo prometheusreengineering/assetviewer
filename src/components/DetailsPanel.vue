@@ -7,10 +7,11 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch 
 import { useRoute, useRouter } from 'vue-router'
 import { getFileBuffer } from '../cdn'
 import { notify } from '../dialogs'
+import { modelRows, rowsOf, type Row } from '../details'
 import { download } from '../download'
 import { formatBytes } from '../format'
 import { posesOf, useOutfit } from '../outfit'
-import type { CosmeticItem, CosmeticProvider, LoadedModel, RawFile, Timeline } from '../providers/types'
+import type { CosmeticItem, CosmeticProvider, LoadedModel, RawFile, SourceGroup, Timeline } from '../providers/types'
 import { emoteInOutfit, playerEmoteId, showOnPlayer, skinName } from '../skin'
 import { setWireframe, Viewer } from '../three/viewer'
 import { autoRotate, freeRotate, sound, wireframe } from '../viewPrefs'
@@ -78,7 +79,36 @@ let viewer: Viewer | undefined
 let restRotation = 0
 let token = 0
 const dimTick = ref(0)
-const infoRows = computed(() => (dimTick.value >= 0 && props.item ? Object.entries(props.provider.info?.(props.item) ?? {}) : []))
+
+// ---- details: what the viewer adds, and everything the provider says itself ----
+/** The provider's own data; undefined while it is read. */
+const source = shallowRef<{ title: string; rows: Row[] }[]>()
+const sourceError = ref(false)
+const fromModel = shallowRef<Row[]>([])
+/** In All providers an item knows its client. */
+const owner = computed(() => String(props.item?.fields.provider ?? props.provider.name))
+const infoRows = computed((): Row[] => {
+  if (dimTick.value < 0 || !props.item) return []
+  // A row that only repeats the provider goes to its section, unless the provider doesn't have it after all.
+  const repeats = props.provider.repeats?.(props.item) ?? {}
+  const theirs = source.value && new Set(source.value.flatMap((g) => g.rows.map(([k]) => k)))
+  const own = Object.entries(props.provider.info?.(props.item) ?? {}).filter(([k]) => !repeats[k] || (theirs && !theirs.has(repeats[k]!)))
+  const seen = new Set(own.map(([k]) => k))
+  return [...own, ...fromModel.value.filter(([k]) => !seen.has(k))]
+})
+async function readSource(item: CosmeticItem) {
+  const mine = token
+  let groups: SourceGroup[] = []
+  let failed = false
+  try {
+    groups = (await props.provider.source?.(item)) ?? []
+  } catch {
+    failed = true
+  }
+  if (mine !== token) return
+  source.value = groups.map((g) => ({ title: g.title, rows: rowsOf(g.data) })).filter((g) => g.rows.length)
+  sourceError.value = failed
+}
 
 function clear() {
   token++
@@ -125,7 +155,13 @@ async function open(item: CosmeticItem) {
   const mine = token
   shown.value = item
   loading.value = true
-  if (!again) wearNote.value = ''
+  if (!again) {
+    wearNote.value = ''
+    source.value = undefined
+    sourceError.value = false
+    fromModel.value = []
+  }
+  void readSource(item)
   // width/height are read from the file header (a few bytes), then the info rows refresh
   void props.provider.ensureDimensions?.([item], () => {}, new AbortController().signal).then(() => dimTick.value++)
   try {
@@ -160,6 +196,8 @@ async function open(item: CosmeticItem) {
     restRotation = loaded.object.rotation.y
     // ".webp, .obj, .json": the distinct extensions of the source files in the zip
     zipExts.value = [...new Set(loaded.files.map((f) => '.' + (f.name.split('.').pop() ?? '').toLowerCase()))].join(', ')
+    // (a dressed player's triangles and files aren't the item's own)
+    if (!inOutfit.value && !dressed.value) fromModel.value = modelRows(loaded)
     hasModel.value = true
     setWireframe(loaded, wireframe.value)
     states.value = loaded.states
@@ -323,6 +361,8 @@ async function downloadUrl(url: string, name: string) {
   // blob: URLs (displayed images) are same-origin; CDN URLs go through the cache by hash.
   download(name, url.startsWith('blob:') ? await (await fetch(url)).arrayBuffer() : await getFileBuffer(url.split('/').pop()!))
 }
+/** A path, a hash or a long name gets a line of its own. */
+const isWide = (k: string, v: string) => v.length > 24 || k.length + v.length > 38
 const imageName = () => `${slug()}.${(props.item?.fields.ext as string) || 'webp'}`
 </script>
 
@@ -386,12 +426,28 @@ const imageName = () => `${slug()}.${(props.item?.fields.ext as string) || 'webp
             </a>
           </template>
         </Menu>
-        <dl v-if="infoRows.length" class="info">
-          <div v-for="[k, v] in infoRows" :key="k" class="pair" :class="{ wide: v.length > 24 }">
-            <dt>{{ k }}</dt>
-            <dd>{{ v }}</dd>
-          </div>
-        </dl>
+        <section v-if="infoRows.length" class="info ours">
+          <h3>Added by Asset Viewer</h3>
+          <dl>
+            <div v-for="[k, v] in infoRows" :key="k" class="pair" :class="{ wide: isWide(k, v) }">
+              <dt>{{ k }}</dt>
+              <dd>{{ v }}</dd>
+            </div>
+          </dl>
+        </section>
+        <section v-if="source?.length || sourceError" class="info theirs">
+          <h3>From {{ owner }}</h3>
+          <p v-if="sourceError" class="note">These details could not be loaded.</p>
+          <template v-for="(g, i) in source" :key="i">
+            <h4>{{ g.title }}</h4>
+            <dl>
+              <div v-for="([k, v], j) in g.rows" :key="j" class="pair" :class="{ wide: isWide(k, v) }">
+                <dt>{{ k }}</dt>
+                <dd>{{ v }}</dd>
+              </div>
+            </dl>
+          </template>
+        </section>
       </div>
     </template>
   </aside>
@@ -425,11 +481,14 @@ const imageName = () => `${slug()}.${(props.item?.fields.ext as string) || 'webp
 .dl-text { display: flex; flex-direction: column; }
 .dl-label { font-weight: 600; }
 .dl-sub { font-size: 0.8rem; color: var(--av-mute); }
-.info { margin: 1rem 0 0; font-size: 0.875rem; }
+.info { margin: 1.75rem 0 0; font-size: 0.875rem; }
+.info h3 { margin: 0 0 0.6rem; font-size: 1.05rem; font-weight: 500; }
+.info h4 { margin: 1.4rem 0 0.5rem; font-size: 0.875rem; font-weight: 500; color: var(--av-soft); overflow-wrap: anywhere; }
+.info h3 + h4 { margin-top: 0; }
+.info dl { margin: 0; }
 .pair { display: flex; justify-content: space-between; gap: 1rem; padding: 0.6rem 0; border-top: 1px solid var(--av-border); }
-/* A path or a hash gets a line of its own. */
 .pair.wide { flex-direction: column; gap: 0.2rem; }
-.info dt { color: var(--av-mute); flex: none; }
+.info dt { color: var(--av-mute); flex: none; max-width: 100%; overflow-wrap: anywhere; }
 .info dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
 .pair.wide dd { text-align: left; }
 .details.sheet:not(.open) { display: none; }

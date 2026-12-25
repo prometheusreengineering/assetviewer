@@ -21,8 +21,16 @@ export interface EssentialDump {
   q?: Record<string, { a?: string; b?: string }>
 }
 
+/** The dump's one-letter names in words, as far as their meaning is known. */
+const DUMP_LABELS: Record<string, string> = { a: 'ID', b: 'Category', c: 'Name', h: 'Tags', m: 'Slots', o: 'Price', p: 'Rarity' }
+export function dumpDetails(d: EssentialDump): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(d).filter(([k]) => k !== 'q').map(([k, v]) => [DUMP_LABELS[k] ?? `Field "${k}"`, v]))
+}
+
 export interface EssentialEntry {
   item: CosmeticItem
+  /** The dump it was made from. */
+  raw: EssentialDump
   files: Map<string, AssetRef>
   geometry?: string
   /** Colour variants (`variants/<name>/texture.png`), or the plain `texture.png` as `default`; `emissive` is the glow layer drawn full-bright over it. */
@@ -124,7 +132,7 @@ export function buildEssentialCatalog(dumps: unknown[]): EssentialCatalog {
     const mask = (m: 'steve' | 'alex') => (files.has(`skin_mask.${m}.png`) ? `skin_mask.${m}.png` : undefined)
     const skinMask = mask('steve') || mask('alex') ? { steve: mask('steve'), alex: mask('alex') } : undefined
     if (files.has('emissive.png') || variants.some((v) => v.emissive)) item.fields.glow = true
-    entries.push({ item, files, geometry, geometryAlex: files.has('geometry.alex.json') ? 'geometry.alex.json' : undefined, skinMask, textures, animations: files.has('animations.json') ? 'animations.json' : undefined, settings: files.has('settings.json') ? 'settings.json' : undefined })
+    entries.push({ item, raw: d, files, geometry, geometryAlex: files.has('geometry.alex.json') ? 'geometry.alex.json' : undefined, skinMask, textures, animations: files.has('animations.json') ? 'animations.json' : undefined, settings: files.has('settings.json') ? 'settings.json' : undefined })
   }
   entries.sort((x, y) => x.item.name.localeCompare(y.item.name, 'en', { numeric: true }))
   return { entries, files: fileCount }

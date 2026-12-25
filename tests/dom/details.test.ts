@@ -130,6 +130,40 @@ describe('DetailsPanel: giving back and exporting', () => {
   })
 })
 
+describe('DetailsPanel: what we added and what the provider says', () => {
+  const rows = (sel: string) => $$(`${sel} .pair`).map((e) => [e.querySelector('dt')!.textContent, e.querySelector('dd')!.textContent])
+  const withSource = (source: () => Promise<{ title: string; data: unknown }[]>) =>
+    Object.assign(fakeProvider(), { info: () => ({ Category: 'Hats', Themes: 'Fancy', Animated: 'No' }), repeats: () => ({ Themes: 'Tags', Animated: 'Animated' }), source: vi.fn(source) })
+
+  it('two sections; a row the provider has too is only in theirs', async () => {
+    await open(ITEMS[1], withSource(async () => [{ title: 'Catalog', data: { id: 7, tags: ['FANCY'], special: false } }]))
+    expect($$('.info h3').map((e) => e.textContent)).toEqual(['Added by Asset Viewer', 'From Fake'])
+    // (this provider says nothing about Animated, so that one is ours)
+    expect(rows('.ours')).toEqual([['Category', 'Hats'], ['Animated', 'No']])
+    expect($$('.theirs h4').map((e) => e.textContent)).toEqual(['Catalog'])
+    expect(rows('.theirs')).toEqual([['ID', '7'], ['Tags', 'FANCY'], ['Special', 'No']])
+  })
+
+  it("says so when the provider's data can't be read, and then shows all of ours", async () => {
+    await open(ITEMS[1], withSource(async () => Promise.reject(new Error('offline'))))
+    expect($('.theirs')!.textContent).toContain('could not be loaded')
+    expect(rows('.ours').map(([k]) => k)).toEqual(['Category', 'Themes', 'Animated'])
+  })
+
+  it('a late answer for the item before is ignored', async () => {
+    let answer!: (g: { title: string; data: unknown }[]) => void
+    const provider = withSource(() => new Promise((r) => (answer = r)))
+    const { wrapper } = await open(ITEMS[1], provider)
+    const late = answer
+    provider.source = vi.fn(async () => [{ title: 'Second', data: { id: 2 } }])
+    await wrapper.setProps({ item: ITEMS[2]! })
+    await settle(30)
+    late([{ title: 'First', data: { id: 1 } }])
+    await settle(30)
+    expect($$('.theirs h4').map((e) => e.textContent)).toEqual(['Second'])
+  })
+})
+
 describe('DetailsPanel', () => {
   it('3D: loads the model into its own renderer with info rows and a download menu', async () => {
     const { provider } = await open()
@@ -139,7 +173,8 @@ describe('DetailsPanel', () => {
     expect(FakeWebGLRenderer.instances).toHaveLength(1)
     expect($('.canvas canvas')).toBe(FakeWebGLRenderer.instances[0]!.domElement)
     await vi.waitFor(() => expect(FakeWebGLRenderer.instances[0]!.render).toHaveBeenCalled())
-    expect($$('.info dt').map((e) => e.textContent)).toEqual(['Type', 'Name'])
+    expect($$('.info dt').map((e) => e.textContent)).toEqual(['Type', 'Name', 'Triangles', 'Files', 'Files together'])
+    expect($$('.info h3').map((e) => e.textContent)).toEqual(['Added by Asset Viewer'])
     // one source file: offered as is, plus GLB
     expect(await menuLabels()).toEqual(['WEBP (.webp)', 'GLB (.glb)'])
     expect($('.help')).toBeTruthy()

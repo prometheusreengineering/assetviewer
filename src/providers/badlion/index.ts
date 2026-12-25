@@ -154,9 +154,12 @@ async function model(e: BadlionEntry, raw: boolean): Promise<LoadedModel> {
   return out
 }
 
+const filesOf = (e: BadlionEntry) => [
+  ...new Set([...e.parts.flatMap((p) => [p.path, p.texture]), ...e.textures.map((t) => t.path), ...e.anims.map((a) => a.path), ...(e.overlay ? [e.overlay] : []), ...(e.gui ? [e.gui] : [])]),
+]
+
 async function sources(e: BadlionEntry): Promise<DownloadFile[]> {
-  const paths = new Set([...e.parts.flatMap((p) => [p.path, p.texture]), ...e.textures.map((t) => t.path), ...e.anims.map((a) => a.path), ...(e.overlay ? [e.overlay] : []), ...(e.gui ? [e.gui] : [])])
-  const files = await Promise.all([...paths].map(async (p) => ({ name: p, data: new Uint8Array(await bytes(p)) })))
+  const files = await Promise.all(filesOf(e).map(async (p) => ({ name: p, data: new Uint8Array(await bytes(p)) })))
   // A single picture stays a single file; otherwise the entry's own data comes along.
   if (e.kind === 'image' && files.length === 1) return files.map((f) => ({ ...f, name: f.name.split('/').pop()! }))
   return [...files, { name: `${e.item.id}.json`, data: new TextEncoder().encode(JSON.stringify(e.raw, null, 2)) }]
@@ -194,7 +197,15 @@ const provider = simpleProvider<BadlionEntry>({
     Model: e.raw.modelName,
     'Texture frames': (e.raw.animationData?.frames ?? 1) > 1 ? String(e.raw.animationData!.frames) : undefined,
     Chroma: e.raw.allowChroma ? 'Yes' : undefined,
+    'Has an elytra': e.item.fields.elytra ? 'Yes' : undefined,
+    'Drawn as': { model: 'Its own model', cape: 'The cape model', dragon: 'The dragon wing model', image: 'A picture', data: undefined }[e.kind],
   }),
+  source: (e) => [
+    { title: 'Cosmetics catalog', data: { type: e.type, ...e.raw } },
+    ...(e.def ? [{ title: 'Model settings', data: e.def }] : []),
+    ...filesOf(e).map((path) => ({ title: path.split('/').pop()!, data: { path, 'Stored size (bytes)': jars?.get(ROOT + path)?.size } })),
+  ],
+  repeats: { ID: 'Cosmetic ID', Model: 'Model name', 'Texture frames': 'Animation data · Frames', Chroma: 'Allow chroma' },
   async dress(worn) {
     const hashOf = await lunarHashOf()
     return dressPlayer(worn.map((e) => ({ kind: 'badlion', item: e.item, e })), undefined, undefined, hashOf, (w) => model(w.e, true))

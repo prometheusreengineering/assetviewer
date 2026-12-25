@@ -101,6 +101,13 @@ describe('All providers', () => {
     await all.sourceFiles!(it1)
     expect(stubs.dawn!.sourceFiles).toHaveBeenCalledWith(own)
     expect(all.info!(it1)).toMatchObject({ Provider: 'Dawn Client', Name: 'Hats 1' })
+    expect(await all.source!(it1)).toEqual([])
+    expect(all.repeats!(it1)).toEqual({})
+    stubs.dawn!.source = vi.fn(async () => [{ title: 'Index', data: { hash: 'x' } }])
+    stubs.dawn!.repeats = () => ({ Name: 'Name' })
+    expect(await all.source!(it1)).toEqual([{ title: 'Index', data: { hash: 'x' } }])
+    expect(stubs.dawn!.source).toHaveBeenCalledWith(own)
+    expect(all.repeats!(it1)).toEqual({ Name: 'Name' })
     expect(stubs.lunar!.loadModel).not.toHaveBeenCalled()
     // measured later, on the provider's own item
     own!.fields.width = 64

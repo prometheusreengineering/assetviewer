@@ -248,6 +248,7 @@ export const polyplusProvider = simpleProvider<PolyEntry>({
   sources,
   estimate: (e) => e.variants.length * 4_000,
   info: (e) => ({ Variants: e.variants.length > 1 ? String(e.variants.length) : undefined, Slot: e.variants[0]!.wide.slot.replace(/_/g, ' ') }),
+  source: (e) => [{ title: 'Cosmetics catalog', data: e.raw }],
   emoteCategory: 'emote',
   async dress(worn, emote) {
     if (emote?.type === 'emote') return emoteModel(emote, (slim) => loadWorn(worn, (e) => model(e, { raw: true, slim })))

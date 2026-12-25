@@ -57,6 +57,8 @@ export interface BadlionPart {
 export interface BadlionEntry extends SimpleEntry {
   type: string
   raw: RawCosmetic
+  /** Its model's settings, if the client lists any. */
+  def?: ModelDef
   kind: 'model' | 'cape' | 'dragon' | 'image' | 'data'
   /** Texture variants (a sword's materials, a cape and its elytra); the first is the default. */
   textures: { name: string; path: string }[]
@@ -151,6 +153,7 @@ export function buildBadlionCatalog(registry: RawRegistry, models: RawModels, fi
         gui: first(`${dir}/${id}/gui/${dir}_${id}.avif`, `${dir}/${dir}_${id}_gui.avif`, `${dir}/${id}/${dir}-gui.avif`, `${dir}/${id}/gui/diamond.avif`),
       }
       const def = c.modelName ? (models[type]?.[c.modelName] ?? { modelName: c.modelName }) : undefined
+      if (c.modelName && models[type]?.[c.modelName]) entry.def = def
       const path = def && mesh(c.modelName!, c.modelName!, def.md5format)
       if (path && textures.length) {
         entry.kind = 'model'
