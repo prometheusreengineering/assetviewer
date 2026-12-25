@@ -11,7 +11,7 @@ body:
     attributes:
       label: Which provider?
       multiple: true
-      options: [Lunar Client, Dawn Client, Essential Mod, All of them]
+      options: [Lunar Client, Dawn Client, Essential Mod, PolyPlus, Laby Client, Badlion Client, All of them]
     validations:
       required: true
   - type: textarea

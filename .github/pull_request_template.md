@@ -14,6 +14,6 @@ on which provider and cosmetics. A branch of this repository gets a preview on w
 - [ ] `npx vue-tsc -b` and `npm test` pass.
 - [ ] New code has tests (the Coverage check marks the lines no test reached).
 - [ ] After changing `src/providers/lunar/catalog.ts`, `node scripts/coverage.mjs` prints `UNCLAIMED 0`.
-- [ ] Nothing of Essential Mod's is committed: no catalog, asset files, hashes or asset URLs; fixtures are made up.
+- [ ] Nothing of Essential Mod's or Badlion Client's is committed: no catalog, asset files, hashes or asset URLs; fixtures are made up.
 - [ ] I followed the [AI policy](https://github.com/prometheusreengineering/assetviewer/blob/main/CONTRIBUTING.md#ai): I wrote or understand every line, and I'm the one discussing
       this PR.

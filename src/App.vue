@@ -13,7 +13,7 @@ const about = computed(() => (providers[String(route.params.provider)] ?? provid
   <div class="shell">
     <router-view :key="String(route.params.provider)" />
     <footer class="foot">
-      <div class="sec text"><template v-if="about">Not affiliated with {{ about.owner }}. Assets are served from {{ about.host }}.</template></div>
+      <div class="sec text"><template v-if="about">Not affiliated with {{ about.owner }}. Assets come from {{ about.host }}.</template></div>
       <div class="sec stats">
         <template v-if="stats">
           {{ stats.name }}: {{ stats.items.toLocaleString() }} items · {{ stats.files.toLocaleString() }} files<template v-if="stats.indexes.length"> · index</template>

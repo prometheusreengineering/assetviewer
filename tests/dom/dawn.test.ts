@@ -49,7 +49,7 @@ describe('Dawn in the app', () => {
   it('footer names Dawn and its index hash', async () => {
     await open('/dawn/home')
     expect(stats.value).toMatchObject({ name: 'Dawn Client', items: 17, files: DAWN_FILES.length })
-    expect($('.foot')!.textContent).toContain('Not affiliated with Dawn Client. Assets are served from assets.dawn.gg.')
+    expect($('.foot')!.textContent).toContain('Not affiliated with Dawn Client. Assets come from assets.dawn.gg.')
     expect($$('.foot code')).toHaveLength(1)
   })
 
