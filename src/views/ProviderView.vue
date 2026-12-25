@@ -442,9 +442,9 @@ function toggleSection(id: string) {
 const to = (id: string) => `/${props.provider}/${id}`
 
 // The dressed player, once the page itself is done and where it is on screen.
-const sideMenu = ref<HTMLElement>()
-const sideLayer = ref<HTMLElement>()
-provideMinis(sideMenu, sideLayer)
+const lookRow = ref<HTMLElement>()
+const lookLayer = ref<HTMLElement>()
+provideMinis(lookRow, lookLayer)
 const pictures = ref(false)
 watch(ready, (r) => {
   pictures.value = false
@@ -489,14 +489,17 @@ async function wearAll() {
         <i class="pi pi-bars" /><span class="menu-label">{{ pageLabel }}</span><i class="pi pi-chevron-down chev" />
       </button>
       <div class="side-body" :class="{ open: menuOpen }">
-        <div ref="sideMenu" class="side-menu" @pointerover="pointAt" @pointerleave="pointAt">
+        <!-- Above the list rather than in it: what is worn stays in view while that scrolls. -->
+        <nav v-if="ready && hasOutfit && !needsSetup" ref="lookRow" class="pinned" aria-label="Outfit">
+          <div ref="lookLayer" class="layer" />
+          <RouterLink :to="to('outfit')" class="row look" :class="{ on: isOutfit }">
+            <ItemThumb v-if="wornModel" :provider="provider" :model="wornModel" icon="" class="pic" />
+            <span class="label">Outfit<small>{{ worn.length ? `${worn.length} worn` : 'Nothing worn yet' }}</small></span>
+          </RouterLink>
+        </nav>
+        <div class="side-menu" @pointerover="pointAt" @pointerleave="pointAt">
           <div class="inner">
-            <div ref="sideLayer" class="layer" />
             <nav v-if="ready" aria-label="Pages">
-              <RouterLink v-if="hasOutfit && !needsSetup" :to="to('outfit')" class="row look" :class="{ on: isOutfit }">
-                <ItemThumb v-if="wornModel" :provider="provider" :model="wornModel" icon="" class="pic" />
-                <span class="label">Outfit<small>{{ worn.length ? `${worn.length} worn` : 'Nothing worn yet' }}</small></span>
-              </RouterLink>
               <p v-for="s in failed" :key="s.id" class="wait-files">{{ s.name }} couldn't be loaded.</p>
               <p v-if="needsSetup" class="wait-files">Categories and collections show up here once your files are connected.</p>
               <template v-else>
@@ -593,7 +596,7 @@ async function wearAll() {
 .menu-toggle { display: none; }
 /* Reaches over the sidebar's padding, so its scrollbar (10px, room always kept) is at the edge and the rows stay in line. */
 .side-menu { flex: 1; min-height: 0; margin-right: -0.75rem; padding-right: calc(0.75rem - 10px); overflow-y: auto; scrollbar-gutter: stable; }
-.inner { position: relative; }
+.pinned { position: relative; flex: none; }
 .layer { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
 nav { display: flex; flex-direction: column; gap: 1px; }
 .row { display: flex; align-items: center; gap: 0.6rem; width: 100%; min-height: 2.2rem; padding: 0 0.7rem; border: 0; border-radius: 10px; background: none; color: var(--av-soft); font: inherit; font-size: 0.9rem; text-align: left; text-decoration: none; cursor: pointer; }
@@ -602,7 +605,7 @@ nav { display: flex; flex-direction: column; gap: 1px; }
 .row:focus-visible, .heading:focus-visible { outline: 2px solid var(--p-primary-color); outline-offset: -2px; }
 .label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .num { font-size: 0.8rem; color: var(--av-mute); font-variant-numeric: tabular-nums; }
-.look { min-height: 3.9rem; margin-bottom: 0.3rem; background: var(--av-card); color: var(--av-text); font-weight: 500; }
+.look { min-height: 3.9rem; background: var(--av-card); color: var(--av-text); font-weight: 500; }
 .look:hover { background: var(--av-hover); }
 .look .pic { width: 2.6rem; height: 3.5rem; }
 .look small { display: block; font-size: 0.8rem; font-weight: 450; color: var(--av-mute); }
@@ -645,6 +648,8 @@ section.main { position: relative; flex: 1; min-width: 0; min-height: 0; display
   .menu-label { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; }
   .side-body { display: none; flex-basis: 100%; }
   .side-body.open { display: flex; flex-direction: column; gap: 0.75rem; max-height: 70vh; overflow-y: auto; }
+  /* Here the whole menu scrolls. */
+  .pinned { position: sticky; top: 0; z-index: 3; background: var(--av-bg); }
   .side-menu { flex: none; margin-right: 0; padding-right: 0; overflow: visible; scrollbar-gutter: auto; }
   .toolbar { --pad-x: 0.5rem; --pad-y: 0.5rem; }
   .title { flex-basis: 100%; }
