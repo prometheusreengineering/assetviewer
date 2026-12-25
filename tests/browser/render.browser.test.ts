@@ -95,11 +95,19 @@ describe('SharedRenderer', () => {
     container.append(a, b)
     document.body.append(container)
     const sr = new SharedRenderer()
-    sr.attach(container)
+    const layer = box(document.createElement('div'), { position: 'absolute', left: '0', top: '0', width: '100%', height: '2000px', overflow: 'hidden' })
+    container.append(layer)
+    sr.attach(container, layer)
     cleanup.push(() => sr.detach())
     const r = (sr as unknown as { renderer: WebGLRenderer }).renderer
-    const frame = (ms: number) => (sr as unknown as { frame: (ms: number) => void }).frame(ms)
+    /** Draws for certain: the grid may have drawn by itself already, or be sparing frames. */
+    const frame = (ms: number) => (sr.invalidate(), (sr as unknown as { frame: (ms: number) => void }).frame(ms))
     return { sr, a, b, r, frame }
+  }
+  /** The pixel at a place of the container's view; the canvas starts above it. */
+  const shown = (r: WebGLRenderer, x: number, y: number) => {
+    const view = r.domElement.parentElement!.parentElement!.getBoundingClientRect()
+    return pixel(r, x, y + view.top - r.domElement.getBoundingClientRect().top)
   }
   const cube = () => {
     const m = new Mesh(new BoxGeometry(1.4, 1.4, 1.4), new MeshLambertMaterial({ color: 0xff2020 }))
@@ -118,11 +126,11 @@ describe('SharedRenderer', () => {
       return r.info.render.frame - n
     }
     const slot = { el: a, object: cube(), still: true }
-    sr.add(slot)
+    await sr.add(slot)
     expect(await draws()).toBe(0)
     expect(r.info.render.frame).toBeGreaterThan(0)
     const moving = { el: a, object: cube() }
-    sr.add(moving)
+    await sr.add(moving)
     expect(await draws()).toBeGreaterThan(2)
     sr.setPaused(true)
     expect(await draws()).toBe(0)
@@ -132,7 +140,7 @@ describe('SharedRenderer', () => {
     expect(await draws()).toBe(0)
   })
 
-  it('viewers opened and closed one after another never cost the grid its context', () => {
+  it('viewers opened and closed one after another never cost the grid its context', async () => {
     const { r } = grid()
     let lost = 0
     r.domElement.addEventListener('webglcontextlost', () => lost++)
@@ -149,9 +157,9 @@ describe('SharedRenderer', () => {
 
   it('draws again on a new context after the browser takes the old one away', async () => {
     const { sr, a, r, frame } = grid()
-    sr.add({ el: a, object: cube() })
+    await sr.add({ el: a, object: cube() })
     frame(16)
-    expect(pixel(r, 100, 100)[3]).toBe(255)
+    expect(shown(r, 100, 100)[3]).toBe(255)
     r.forceContextLoss()
     await vi.waitFor(() => expect((sr as unknown as { renderer: WebGLRenderer }).renderer).not.toBe(r))
     const next = (sr as unknown as { renderer: WebGLRenderer }).renderer
@@ -159,7 +167,7 @@ describe('SharedRenderer', () => {
     expect(r.domElement.isConnected).toBe(false)
     expect(next.domElement.width).toBeGreaterThan(0)
     frame(32)
-    expect(pixel(next, 100, 100)[3]).toBe(255)
+    expect(shown(next, 100, 100)[3]).toBe(255)
   })
 
   it("detaching releases the context and isn't treated as a loss to recover from", async () => {
@@ -170,32 +178,32 @@ describe('SharedRenderer', () => {
     expect((sr as unknown as { renderer: WebGLRenderer }).renderer).toBe(r)
   })
 
-  it('draws each slot in its own viewport and keeps the button corners clear', () => {
+  it('draws each slot in its own viewport and keeps the button corners clear', async () => {
     const { sr, a, r, frame } = grid()
     const tick = vi.fn()
-    sr.add({ el: a, object: cube(), tick })
+    await sr.add({ el: a, object: cube(), tick })
     frame(16)
     expect(tick).toHaveBeenCalledWith(16)
-    expect(pixel(r, 100, 100)[3]).toBe(255)
+    expect(shown(r, 100, 100)[3]).toBe(255)
     // the second card is empty
-    expect(pixel(r, 300, 100)[3]).toBe(0)
+    expect(shown(r, 300, 100)[3]).toBe(0)
     // top-left 36x40 and top-right 56x40 of the slot are cut out
     const big = new Mesh(new BoxGeometry(3, 3, 3), new MeshLambertMaterial({ color: 0xff2020 }))
-    sr.add({ el: a, object: big })
+    await sr.add({ el: a, object: big })
     frame(32)
-    expect(pixel(r, 100, 100)[3]).toBe(255)
-    expect(pixel(r, 10, 10)[3]).toBe(0)
-    expect(pixel(r, 190, 10)[3]).toBe(0)
-    expect(pixel(r, 100, 10)[3]).toBe(255)
+    expect(shown(r, 100, 100)[3]).toBe(255)
+    expect(shown(r, 10, 10)[3]).toBe(0)
+    expect(shown(r, 190, 10)[3]).toBe(0)
+    expect(shown(r, 100, 10)[3]).toBe(255)
   })
 
-  it('gray slots are drawn desaturated and translucent', () => {
+  it('gray slots are drawn desaturated and translucent', async () => {
     const { sr, a, b, r, frame } = grid()
-    sr.add({ el: a, object: cube() })
-    sr.add({ el: b, object: cube(), gray: true })
+    await sr.add({ el: a, object: cube() })
+    await sr.add({ el: b, object: cube(), gray: true })
     frame(16)
-    const [cr, cg, cb, ca] = pixel(r, 100, 100)
-    const [gr, gg, gb, ga] = pixel(r, 300, 100)
+    const [cr, cg, cb, ca] = shown(r, 100, 100)
+    const [gr, gg, gb, ga] = shown(r, 300, 100)
     expect(ca).toBe(255)
     expect(cr - cg).toBeGreaterThan(60)
     expect(cr - cb).toBeGreaterThan(60)
@@ -205,18 +213,44 @@ describe('SharedRenderer', () => {
     expect(Math.abs(gg - gb)).toBeLessThan(6)
   })
 
-  it('removed and off-screen slots are not drawn', () => {
+  it('removed and off-screen slots are not drawn', async () => {
     const { sr, a, r, frame } = grid()
     const slot = { el: a, object: cube() }
-    sr.add(slot)
+    await sr.add(slot)
     sr.remove(slot)
     frame(16)
-    expect(pixel(r, 100, 100)[3]).toBe(0)
+    expect(shown(r, 100, 100)[3]).toBe(0)
     a.style.top = '1000px'
-    sr.add(slot)
+    await sr.add(slot)
     const tick = vi.fn()
-    sr.add({ el: a, object: cube(), tick })
+    await sr.add({ el: a, object: cube(), tick })
     frame(32)
     expect(tick).not.toHaveBeenCalled()
+  })
+
+  it('models scroll with their cards before anything is drawn again, and the next cards are drawn already', async () => {
+    const { sr, a, b, r, frame } = grid()
+    const container = a.parentElement!
+    b.style.top = '210px'
+    await sr.add({ el: a, object: cube(), still: true })
+    await sr.add({ el: b, object: cube(), still: true })
+    frame(16)
+    const offset = () => r.domElement.getBoundingClientRect().top - a.getBoundingClientRect().top
+    const before = offset()
+    const draws = r.info.render.frame
+    container.scrollTop = 30
+    expect(offset()).toBe(before)
+    expect(r.info.render.frame).toBe(draws)
+    frame(32)
+    // Drawn again somewhere else on the canvas, at the same place of the card.
+    expect(shown(r, 100, 70)[3]).toBe(255)
+    container.scrollTop = 0
+    // Below the view, within the margin.
+    expect(shown(r, 300, 270)[3]).toBe(255)
+    // The canvas sticking out never makes the content longer.
+    const height = container.scrollHeight
+    container.scrollTop = height
+    frame(48)
+    expect(container.scrollHeight).toBe(height)
   })
 })

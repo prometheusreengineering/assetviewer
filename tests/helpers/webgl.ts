@@ -21,6 +21,8 @@ export class FakeWebGLRenderer {
   setScissor = vi.fn()
   setViewport = vi.fn()
   setRenderTarget = vi.fn()
+  debug = { checkShaderErrors: true }
+  compileAsync = vi.fn(async (o: unknown) => o)
   clear = vi.fn()
   clearColor = vi.fn()
   render = vi.fn((scene: unknown, camera: unknown) => void this.renders.push({ scene, camera }))

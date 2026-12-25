@@ -54,8 +54,8 @@ async function activate() {
     // Scrolled away meanwhile; it may well come back.
     if (!alive) return grid.models.keep(props.item.id, loaded)
     model = loaded
-    slot = { el: el.value!, place: props.index === undefined ? undefined : (top) => grid.place(props.index!, top), object: loaded.object, tick: loaded.tick, still: loaded.still, gray: props.gray }
-    grid.renderer.add(slot)
+    slot = { el: el.value!, place: props.index === undefined ? undefined : () => grid.place(props.index!), object: loaded.object, tick: loaded.tick, still: loaded.still, gray: props.gray }
+    void grid.renderer.add(slot)
     state.value = 'ready'
   } catch (e) {
     console.warn(props.item.name, e)

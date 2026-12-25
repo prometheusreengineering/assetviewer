@@ -23,8 +23,8 @@ export interface SlotRect {
 
 export interface Slot {
   el: HTMLElement
-  /** Where the slot is in the container's visible part when scrolled to `top`, if that is known; otherwise `el` is measured. */
-  place?: (top: number) => SlotRect
+  /** Where the slot is in the scrolled content, if that is known; otherwise `el` is measured. */
+  place?: () => SlotRect
   /** Never changes by itself, so it needs no redraw while nothing else does. */
   still?: boolean
   object: Object3D | null
@@ -50,12 +50,17 @@ const SLOW_FRAME = 24
 const EASE_FOR = 5000
 const EASED_FRAME = 30
 
+/** The canvas reaches this far (px) above and below the view, so a scroll finds the next cards drawn. */
+const MARGIN = 320
+/** Models drawn for the first time upload their textures and meshes; past this many ms a frame leaves the rest to the next. */
+const UPLOAD_BUDGET = 6
+
 /**
  * One WebGL context for the whole grid. It draws only when something changed: a model that moves, a scroll, a
  * card that came or went (`invalidate`). Otherwise no frame loop runs.
- * A zero-height sticky wrapper keeps the canvas pinned over
- * the scroll container's viewport (compositor-driven, so it never lags the cards), and each card
- * is drawn into its own scissored viewport.
+ * The canvas lies in the scrolled content (`layer` covers all of it) and is moved to the view with every drawing.
+ * The browser scrolls by itself, ahead of the page: models then move with their cards however late the next frame
+ * is. (Pinned to the view they fell behind.) Each card is drawn into its own scissored viewport.
  */
 export class SharedRenderer {
   private renderer: WebGLRenderer
@@ -63,7 +68,7 @@ export class SharedRenderer {
   private camera = new PerspectiveCamera(30, 1, 1, 12)
   private slots = new Set<Slot>()
   private container: HTMLElement | null = null
-  private wrapper: HTMLElement
+  private layer: HTMLElement | null = null
   private resizeObserver?: ResizeObserver
   private raf = 0
   private grayRt?: WebGLRenderTarget
@@ -81,13 +86,15 @@ export class SharedRenderer {
   private lastFrame = 0
   private lastDraw = 0
   private easedUntil = 0
+  private margin = 0
+  private drawnTop = 0
+  private scrolledAt = -Infinity
+  /** Slots whose shaders are ready, and those drawn at least once. */
+  private ready = new WeakSet<Slot>()
+  private uploaded = new WeakSet<Slot>()
 
   constructor() {
     this.renderer = this.createRenderer()
-    this.wrapper = document.createElement('div')
-    Object.assign(this.wrapper.style, { position: 'sticky', top: '0', left: '0', height: '0', width: '100%', zIndex: '2', pointerEvents: 'none' })
-    this.wrapper.appendChild(this.renderer.domElement)
-
     this.grayScene.add(this.grayQuad)
     this.grayQuad.frustumCulled = false
     this.scene.add(new AmbientLight(0xffffff, 2.2))
@@ -102,8 +109,10 @@ export class SharedRenderer {
   private createRenderer() {
     const r = new WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'high-performance' })
     r.setClearColor(0x000000, 0)
+    // Asking for a shader's log waits for it to compile; three.js only needs it to print errors.
+    r.debug.checkShaderErrors = import.meta.env.DEV
     r.setPixelRatio(Math.min(window.devicePixelRatio, 2))
-    Object.assign(r.domElement.style, { position: 'absolute', top: '0', left: '0', display: 'block' })
+    Object.assign(r.domElement.style, { position: 'absolute', top: '0', left: '0', display: 'block', willChange: 'transform' })
     r.domElement.addEventListener('webglcontextlost', this.onContextLost)
     return r
   }
@@ -128,9 +137,11 @@ export class SharedRenderer {
     this.resize()
   }
 
-  attach(container: HTMLElement) {
+  /** `layer`: an element over all of the scrolled content that clips what sticks out. */
+  attach(container: HTMLElement, layer: HTMLElement) {
     this.container = container
-    container.prepend(this.wrapper)
+    this.layer = layer
+    layer.append(this.renderer.domElement)
     this.resize()
     this.resizeObserver = new ResizeObserver(() => this.resize())
     this.resizeObserver.observe(container)
@@ -143,16 +154,19 @@ export class SharedRenderer {
     this.raf = 0
     this.container?.removeEventListener('scroll', this.onScroll)
     this.resizeObserver?.disconnect()
-    this.wrapper.remove()
+    this.renderer.domElement.remove()
     // Our own release isn't a loss to recover from.
     this.renderer.domElement.removeEventListener('webglcontextlost', this.onContextLost)
     releaseRenderer(this.renderer)
     this.container = null
   }
 
-  add(slot: Slot) {
+  /** Resolves once the slot can be drawn: its shaders compile in the background instead of holding up a frame. */
+  async add(slot: Slot) {
     this.slots.add(slot)
-    this.invalidate()
+    if (slot.object) await this.renderer.compileAsync(slot.object, this.camera, this.scene).catch(() => {})
+    this.ready.add(slot)
+    if (this.slots.has(slot)) this.invalidate()
   }
 
   remove(slot: Slot) {
@@ -176,7 +190,11 @@ export class SharedRenderer {
     if (!this.raf && this.container) this.raf = requestAnimationFrame(this.frame)
   }
 
-  private onScroll = () => this.invalidate()
+  private onScroll = () => {
+    this.scrolledAt = performance.now()
+    // The canvas goes along by itself; it only needs drawing again before its end comes into view.
+    if (Math.abs(this.container!.scrollTop - this.drawnTop) > this.margin / 2) this.invalidate()
+  }
 
   private get moving() {
     if (this.paused || !this.slots.size) return false
@@ -193,7 +211,8 @@ export class SharedRenderer {
     if (w === this.cssW && h === this.cssH) return
     this.cssW = w
     this.cssH = h
-    this.renderer.setSize(w, h)
+    this.margin = Math.min(MARGIN, Math.round(h * 0.4))
+    this.renderer.setSize(w, h + 2 * this.margin)
     this.invalidate()
   }
 
@@ -240,26 +259,41 @@ export class SharedRenderer {
     // Accumulated, so re-enabling continues from where the spin stopped.
     if (moving && autoRotate.value) this.spin += Math.min(100, ms - (this.lastMs || ms)) * 0.0008
     this.lastMs = ms
-    let canvasRect: DOMRect | undefined
-    // The scrollable's inside as the canvas shows it.
+    let layerRect: DOMRect | undefined
     const measured = (el: HTMLElement): SlotRect => {
-      canvasRect ??= this.renderer.domElement.getBoundingClientRect()
+      layerRect ??= this.layer!.getBoundingClientRect()
       const r = el.getBoundingClientRect()
-      return { x: r.left - canvasRect.left, y: r.top - canvasRect.top, width: r.width, height: r.height }
+      return { x: r.left - layerRect.left, y: r.top - layerRect.top, width: r.width, height: r.height }
     }
     const r = this.renderer
     // Read once: each read makes the browser bring its layout up to date.
-    const top = this.container!.scrollTop
+    const top = (this.drawnTop = this.container!.scrollTop)
+    // Whole pixels, or the picture blurs.
+    const ratio = r.getPixelRatio()
+    const origin = Math.round((top - this.margin) * ratio) / ratio
+    r.domElement.style.transform = `translateY(${origin}px)`
+    const canvasH = this.cssH + 2 * this.margin
+    // What is out of view can wait while previews turn and nobody scrolls.
+    const beyond = moving && ms - this.scrolledAt > 300 ? 0 : this.margin
+    const start = performance.now()
+    let waiting = false
     r.setScissorTest(false)
     r.clear()
     r.setScissorTest(true)
     for (const slot of this.slots) {
       const obj = slot.object
-      if (!obj) continue
-      const rect = slot.place?.(top) ?? measured(slot.el)
-      if (rect.y + rect.height < 0 || rect.y > this.cssH || rect.x + rect.width < 0 || rect.x > this.cssW) continue
+      if (!obj || !this.ready.has(slot)) continue
+      const rect = slot.place?.() ?? measured(slot.el)
+      if (rect.y + rect.height < top - beyond || rect.y > top + this.cssH + beyond || rect.x + rect.width < 0 || rect.x > this.cssW) continue
+      if (!this.uploaded.has(slot)) {
+        if (performance.now() - start > UPLOAD_BUDGET) {
+          waiting = true
+          continue
+        }
+        this.uploaded.add(slot)
+      }
       const x = rect.x
-      const y = this.cssH - rect.y - rect.height
+      const y = canvasH - (rect.y - origin) - rect.height
       r.setViewport(x, y, rect.width, rect.height)
       r.setScissor(x, y, rect.width, rect.height)
       this.camera.aspect = rect.width / rect.height
@@ -277,5 +311,6 @@ export class SharedRenderer {
       }
       this.scene.remove(obj)
     }
+    if (waiting) this.invalidate()
   }
 }

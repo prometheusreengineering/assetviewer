@@ -6,8 +6,8 @@ import type { SharedRenderer, SlotRect } from '../three/sharedRenderer'
 export interface GridContext {
   renderer: Pick<SharedRenderer, 'add' | 'remove' | 'invalidate'>
   models: ModelCache
-  /** Where the preview of the card at `index` is inside the scrolling element's visible part (px). */
-  place(index: number, top?: number): SlotRect
+  /** Where the preview of the card at `index` is in the scrolled content (px). */
+  place(index: number): SlotRect
   /** How far that is from the middle of the view: what's on screen loads first. */
   distance(index: number): number
   /** The collection panel all cards share, and the item it is open for. */

@@ -1,7 +1,7 @@
 import { computed, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 
 /** Rows this close (px) to the visible part are mounted too, so scrolling finds them ready. */
-const OVERSCAN = 300
+const OVERSCAN = 600
 /** Where nothing is laid out (tests, a hidden tab) the page is taken to be this big. */
 const FALLBACK = { width: 1200, height: 2000 }
 

@@ -24,6 +24,7 @@ const route = useRoute()
 const router = useRouter()
 
 const container = ref<HTMLElement>()
+const layer = ref<HTMLElement>()
 const renderer = new SharedRenderer()
 const models = new ModelCache()
 
@@ -39,18 +40,19 @@ const rowCount = computed(() => Math.ceil(props.items.length / props.cols))
 const rows = useVirtualRows(container, { rows: () => rowCount.value, height: () => cardHeight.value + GAP, before: PAD })
 const from = computed(() => rows.first.value * props.cols)
 const shown = computed(() => (props.view === 'list' ? [] : props.items.slice(from.value, rows.last.value * props.cols)))
+const fullHeight = computed(() => `${2 * PAD + Math.max(0, rowCount.value * (cardHeight.value + GAP) - GAP)}px`)
 const gridStyle = computed(() => ({
-  height: `${2 * PAD + Math.max(0, rowCount.value * (cardHeight.value + GAP) - GAP)}px`,
+  height: fullHeight.value,
   paddingTop: `${PAD + rows.first.value * (cardHeight.value + GAP)}px`,
   gridTemplateColumns: `repeat(${props.cols}, minmax(0, 1fr))`,
   gridAutoRows: `${cardHeight.value}px`,
 }))
-/** The preview inside the card's 1px border, relative to what is in view when scrolled to `top`. */
-function place(index: number, top = rows.top.value) {
+/** The preview inside the card's 1px border, in the scrolled content. */
+function place(index: number) {
   const size = cardWidth.value - 2
   return {
     x: PAD + (index % props.cols) * (cardWidth.value + GAP) + 1,
-    y: PAD + Math.floor(index / props.cols) * (cardHeight.value + GAP) + 1 - top,
+    y: PAD + Math.floor(index / props.cols) * (cardHeight.value + GAP) + 1,
     width: size,
     height: size,
   }
@@ -71,7 +73,7 @@ provide(GRID, {
   renderer,
   models,
   place,
-  distance: (i) => Math.abs(place(i).y + cardWidth.value / 2 - rows.height.value / 2),
+  distance: (i) => Math.abs(place(i).y + cardWidth.value / 2 - rows.top.value - rows.height.value / 2),
   openPanel: (e, id) => panel.value?.toggle(e, id),
   panelFor,
 })
@@ -114,7 +116,7 @@ const grayOf = (id: string) =>
   props.selected.size > 0 ? !props.selected.has(id) || (!!props.passes && !props.passes.has(id)) : !!props.passes && !props.passes.has(id)
 
 onMounted(() => {
-  renderer.attach(container.value!)
+  renderer.attach(container.value!, layer.value!)
   whenIdle(() => {
     void import('./CosmeticModal.vue').catch(() => {})
     void import('./CompareDialog.vue').catch(() => {})
@@ -128,6 +130,8 @@ onBeforeUnmount(() => {
 
 <template>
   <div ref="container" class="grid-wrap">
+    <!-- SharedRenderer's canvas goes in here. -->
+    <div v-show="view !== 'list'" ref="layer" class="layer" :style="{ height: fullHeight }" />
     <CosmeticList v-if="view === 'list'" :items="items" :selected="selected" :gray-of="grayOf" :scroller="container" @open="openItem" @select="(id) => $emit('select', id)" />
     <div v-else class="grid" :style="gridStyle">
       <CosmeticCard
@@ -151,5 +155,6 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .grid-wrap { position: relative; flex: 1; overflow: auto; }
+.layer { position: absolute; top: 0; left: 0; width: 100%; z-index: 2; overflow: hidden; pointer-events: none; }
 .grid { padding: 16px; display: grid; gap: 12px; align-content: start; }
 </style>
