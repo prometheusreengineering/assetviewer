@@ -5,60 +5,95 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Asset Viewer – Lunar Client, Laby Client, Essential & more cosmetics viewer</title>
     <meta name="description" content="Unofficial 3D viewer for Minecraft client cosmetics: browse every Lunar Client, Dawn Client, PolyPlus and Laby Client cosmetic, plus Essential and Badlion Client from your own game files. Preview in 3D, try them on your skin and download the files." />
-    <meta name="keywords" content="Lunar Client cosmetics, Dawn Client cosmetics, Essential Mod cosmetics, PolyPlus cosmetics, Laby Client cosmetics, LabyMod cosmetics, Badlion Client cosmetics, Minecraft cosmetics viewer, Minecraft cloaks, wings, emotes, 3D model viewer" />
+    <meta name="keywords" content="Lunar Client cosmetics, Dawn Client cosmetics, Essential cosmetics, PolyPlus cosmetics, Laby Client cosmetics, LabyMod cosmetics, Badlion Client cosmetics, Minecraft cosmetics viewer, Minecraft cloaks, wings, emotes, 3D model viewer" />
     <meta name="robots" content="index, follow, max-image-preview:large" />
     <meta name="color-scheme" content="dark light" />
-    <meta name="theme-color" content="#000000" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- The stripe beside a link on Discord; the page's own color takes over once the app runs (src/theme.ts). -->
+    <meta name="theme-color" content="#c8d8e8" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <!-- Most visits load Lunar Client's catalog: be connected to its CDN before the code asks. -->
     <link rel="preconnect" href="https://textures.lunarclientcdn.com" crossorigin />
-    <!-- The canonical address is set per page (src/pageMeta.ts): every page is served with this file. -->
+    <!-- What follows is the home page's. The Worker fills in every other page's (worker/pages.ts), and the app keeps it
+         up to date (src/pageMeta.ts). -->
+    <link rel="canonical" href="https://assetviewer.prometheusreengineer.ing/" />
     <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="en_US" />
     <meta property="og:site_name" content="Asset Viewer" />
-    <meta property="og:title" content="Asset Viewer – Minecraft client cosmetics in 3D" />
+    <meta property="og:url" content="https://assetviewer.prometheusreengineer.ing/" />
+    <meta property="og:title" content="Find any Minecraft client cosmetic in 3D" />
     <meta property="og:description" content="Browse, preview in 3D, try on and download Lunar Client, Dawn Client, PolyPlus, Laby Client, Essential and Badlion Client cosmetics and emotes." />
     <meta property="og:image" content="https://assetviewer.prometheusreengineer.ing/og.png" />
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Asset Viewer: browse, preview in 3D, try on and download Lunar Client, Dawn Client, PolyPlus, Laby Client, Essential and Badlion Client cosmetics" />
+    <meta property="og:image:alt" content="Find any cosmetic: Lunar Client, Dawn Client, Essential, PolyPlus, Laby Client and Badlion Client in one 3D viewer" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Asset Viewer – Minecraft client cosmetics in 3D" />
+    <meta name="twitter:title" content="Find any Minecraft client cosmetic in 3D" />
     <meta name="twitter:description" content="Browse, preview in 3D, try on and download Lunar Client, Dawn Client, PolyPlus, Laby Client, Essential and Badlion Client cosmetics and emotes." />
     <meta name="twitter:image" content="https://assetviewer.prometheusreengineer.ing/og.png" />
-    <meta name="twitter:image:alt" content="Asset Viewer: browse, preview in 3D, try on and download Lunar Client, Dawn Client, PolyPlus, Laby Client, Essential and Badlion Client cosmetics" />
+    <meta name="twitter:image:alt" content="Find any cosmetic: Lunar Client, Dawn Client, Essential, PolyPlus, Laby Client and Badlion Client in one 3D viewer" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "WebApplication",
-        "name": "Asset Viewer",
-        "url": "https://assetviewer.prometheusreengineer.ing/",
-        "image": "https://assetviewer.prometheusreengineer.ing/og.png",
-        "description": "Unofficial 3D viewer for Lunar Client, Dawn Client, PolyPlus, Laby Client, Essential and Badlion Client Minecraft cosmetics and emotes.",
-        "applicationCategory": "EntertainmentApplication",
-        "operatingSystem": "Any (web browser with WebGL)",
-        "browserRequirements": "Requires JavaScript and WebGL",
-        "isAccessibleForFree": true,
-        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://assetviewer.prometheusreengineer.ing/#site",
+            "name": "Asset Viewer",
+            "url": "https://assetviewer.prometheusreengineer.ing/",
+            "publisher": { "@id": "https://assetviewer.prometheusreengineer.ing/#prometheus" }
+          },
+          {
+            "@type": "Organization",
+            "@id": "https://assetviewer.prometheusreengineer.ing/#prometheus",
+            "name": "Prometheus",
+            "url": "https://prometheusreengineer.ing/",
+            "logo": "https://assetviewer.prometheusreengineer.ing/icon.png"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "Asset Viewer",
+            "url": "https://assetviewer.prometheusreengineer.ing/",
+            "image": "https://assetviewer.prometheusreengineer.ing/og.png",
+            "description": "Unofficial 3D viewer for Lunar Client, Dawn Client, PolyPlus, Laby Client, Essential and Badlion Client Minecraft cosmetics and emotes.",
+            "applicationCategory": "EntertainmentApplication",
+            "operatingSystem": "Any (web browser with WebGL)",
+            "browserRequirements": "Requires JavaScript and WebGL",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
       }
     </script>
-    <!-- The page's colour while the code downloads, as in style.css (dark: the default theme). Home and the provider pages share no frame. -->
+    <!-- The page's color while the code downloads, as in style.css (dark: the default theme). What it is about shows only
+         when that takes long. -->
     <style>
-      .boot { height: 100vh; background: #000; }
+      .boot { box-sizing: border-box; height: 100vh; overflow: auto; padding: 2rem 1.5rem; background: #000; color: #b4bfca; font: 1rem/1.6 system-ui, sans-serif; }
+      .boot > * { max-width: 60rem; margin: 0 auto 1rem; opacity: 0; animation: boot 0.3s 1.5s forwards; }
+      .boot h1, .boot h2 { color: #f8f8f8; font-weight: 500; line-height: 1.15; }
+      .boot a { color: #c8d8e8; }
+      .boot img { display: block; height: auto; }
+      .boot ul { columns: 14rem; }
+      @keyframes boot { to { opacity: 1; } }
     </style>
   </head>
   <body>
-    <div id="app"><div class="boot" aria-hidden="true"></div></div>
-    <!-- Crawlers that don't run JavaScript still get a description of the site. -->
-    <noscript>
-      <h1>Asset Viewer</h1>
+    <!-- The Worker puts each page's own content in place of the home page's (worker/pages.ts). -->
+    <div id="app"><div class="boot"><h1>Asset Viewer</h1>
       <p>An unofficial viewer for Minecraft client cosmetics. Browse every Lunar Client, Dawn Client, PolyPlus and Laby Client hat, cloak, wing, pet, aura and emote, plus Essential and Badlion Client cosmetics read from your own game files. Preview them in 3D, dress a player in your own skin and download the files.</p>
-      <p>Asset Viewer needs JavaScript and WebGL.</p>
-    </noscript>
+      <ul>
+        <li><a href="/all/everything">Every client's cosmetics</a></li>
+        <li><a href="/lunar/everything">Lunar Client cosmetics</a></li>
+        <li><a href="/dawn/everything">Dawn Client cosmetics</a></li>
+        <li><a href="/polyplus/everything">PolyPlus cosmetics</a></li>
+        <li><a href="/laby/everything">Laby Client cosmetics</a></li>
+        <li><a href="/essential/everything">Essential cosmetics</a></li>
+        <li><a href="/badlion/everything">Badlion Client cosmetics</a></li>
+      </ul></div><!-- boot --></div>
+    <noscript>Asset Viewer needs JavaScript and WebGL.</noscript>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
