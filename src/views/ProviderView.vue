@@ -570,7 +570,8 @@ nav { display: flex; flex-direction: column; gap: 1px; }
 .row:focus-visible, .heading:focus-visible { outline: 2px solid var(--p-primary-color); outline-offset: -2px; }
 .label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .num { font-size: 0.8rem; color: var(--av-mute); font-variant-numeric: tabular-nums; }
-.look { min-height: 3.9rem; margin-bottom: 0.3rem; color: var(--av-text); font-weight: 500; }
+.look { min-height: 3.9rem; margin-bottom: 0.3rem; background: var(--av-card); color: var(--av-text); font-weight: 500; }
+.look:hover { background: var(--av-hover); }
 .look .pic { width: 2.6rem; height: 3.5rem; }
 .look small { display: block; font-size: 0.8rem; font-weight: 450; color: var(--av-mute); }
 .heading { display: flex; align-items: center; gap: 0.5rem; width: 100%; margin: 0.8rem 0 0.2rem; padding: 0.2rem 0.6rem; border: 0; border-radius: 8px; background: none; color: var(--av-mute); font: inherit; font-size: 0.8rem; font-weight: 450; text-align: left; }
