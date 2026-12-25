@@ -17,6 +17,7 @@ import { skinIsSlim } from '../../skin'
 import { lunarHashOf } from '../lunar'
 import { dressPlayer } from '../lunar/dress'
 import { describe } from '../meta'
+import { fileGroup, insideGroup } from '../source'
 import type { CategoryDef, CosmeticItem, CosmeticProvider, DownloadFile, DressOptions, FieldDef, LoadedModel } from '../types'
 import { buildEssentialCatalog, categoryId, dumpDetails, ESSENTIAL_CATEGORIES, orderVariants, type EssentialCatalog, type EssentialEntry } from './catalog'
 import { armorHiddenBones, blockedArmor, boneSide, defaultSide, exclusiveCategories, hiddenBones, sidesOf, type ArmorPiece } from './rules'
@@ -616,14 +617,14 @@ export const essentialProvider: CosmeticProvider = {
 
   stats: () => ({ items: catalog?.entries.length ?? 0, files: catalog?.files ?? 0, indexes: [] }),
 
-  source: async (item) => {
+  source: async (item, opts) => {
     const e = byId.get(item.id)
     if (!e) return []
-    const settings = await settingsOf(e)
+    const settings = opts?.files === false ? undefined : await settingsOf(e)
     return [
       { title: 'Cosmetic', data: dumpDetails(e.raw) },
-      ...(settings === undefined ? [] : [{ title: 'Inside settings.json', data: settings }]),
-      ...Object.entries(e.raw.q ?? {}).map(([path, f]) => ({ title: path, data: { url: f?.a, sha256: f?.b } })),
+      ...(settings === undefined ? [] : [insideGroup('settings.json', settings)]),
+      ...Object.entries(e.raw.q ?? {}).map(([path, f]) => fileGroup(path, { url: f?.a, sha256: f?.b }, { title: path })),
     ]
   },
   repeats: () => ({ ID: 'ID', Rarity: 'Rarity', Price: 'Price' }),

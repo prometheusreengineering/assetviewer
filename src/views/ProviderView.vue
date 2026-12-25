@@ -20,6 +20,7 @@ import SelectionTray from '../components/SelectionTray.vue'
 import { provideMinis } from '../minis'
 import { useOutfit } from '../outfit'
 import { skinName } from '../skin'
+import { detailFields, readDetails, sampleOf, stageOf, type Stage } from '../detailFields'
 import { applyView, decodeRules, decodeSorts, encodeRules, encodeSorts, mergeFields, type Rule, type SortKey } from '../filtering'
 import { lazy, saveData, whenIdle } from '../lazy'
 import { describePage } from '../pageMeta'
@@ -146,7 +147,7 @@ const rules = ref<Rule[]>([])
 const sorts = ref<SortKey[]>([])
 
 const dimVersion = ref(0)
-const measuring = ref<{ done: number; total: number }>()
+const measuring = ref<{ done: number; total: number; what: string }>()
 let abort: AbortController | undefined
 function cancelMeasure() {
   abort?.abort()
@@ -204,8 +205,13 @@ const allItems = computed<CosmeticItem[]>(() => {
   if (collection.value) return collection.value.items.map((id) => provider.value.itemById?.(id)).filter((it): it is CosmeticItem => !!it)
   return itemsOn(props.category)
 })
-// A collection mixes categories: offer the union of their fields (multi options merged).
+/** The provider's own fields, then every other detail read so far. */
 const fields = computed<FieldDef[]>(() => {
+  void detailVersion.value
+  return [...ownFields.value, ...(ownFields.value.length ? detailFields(allItems.value, ownFields.value) : [])]
+})
+// A collection mixes categories: offer the union of their fields (multi options merged).
+const ownFields = computed<FieldDef[]>(() => {
   if (!ready.value || !props.category || isOutfit.value) return []
   if (!collection.value) return provider.value.fields(entryOf(props.category)?.category ?? props.category)
   return mergeFields([...new Set(allItems.value.map((it) => it.category))].map((cat) => provider.value.fields(cat)))
@@ -262,22 +268,48 @@ async function importCollections(e: Event) {
   }
 }
 
-// Image width/height are read lazily (a few header bytes per file) once a rule or sort needs them.
-const needsDims = computed(() => [...rules.value, ...sorts.value].some((x) => x.field === 'width' || x.field === 'height'))
-watch([needsDims, allItems], async ([need]) => {
-  if (!need || !provider.value.ensureDimensions) return
+// What the filter needs but the catalog doesn't have is read once a rule, a sort or the open panel asks for it.
+type Reading = 'sizes' | Stage
+const WORDS: Record<Reading, string> = { sizes: 'measuring images', lists: 'reading details', files: 'reading files', models: 'loading models' }
+/** The field looked at in the filter panel; undefined while that is closed. */
+const looked = ref<string>()
+const readingFor = (key: string): Reading | undefined => (key === 'width' || key === 'height' ? 'sizes' : stageOf(key))
+const needs = computed(() => {
+  const want = new Set([...rules.value, ...sorts.value].map((x) => readingFor(x.field)))
+  if (looked.value) {
+    want.add('lists')
+    if (stageOf(looked.value) === 'files') want.add('files')
+  }
+  return (Object.keys(WORDS) as Reading[]).filter((r) => want.has(r)).join()
+})
+const detailVersion = ref(0)
+watch([needs, allItems, () => !!looked.value], async ([need, list, panel]) => {
   cancelMeasure()
+  if (!need || !list.length) return
+  const p = provider.value
   const ctl = (abort = new AbortController())
-  let last = 0
-  await provider.value.ensureDimensions(
-    allItems.value,
-    (done, total) => {
-      measuring.value = { done, total }
-      if (done - last >= 100 || done === total) (last = done, dimVersion.value++)
-    },
-    ctl.signal,
-  )
-  if (!ctl.signal.aborted) dimVersion.value++
+  let last = performance.now()
+  const progress = (what: string) => (done: number, total: number) => {
+    if (ctl.signal.aborted) return
+    const now = performance.now()
+    if (now - last < 300 && done < total) return
+    last = now
+    measuring.value = { done, total, what }
+    dimVersion.value++
+  }
+  const read = async (stage: Stage, from: CosmeticItem[]) => {
+    await readDetails(p, from, stage, progress(WORDS[stage]), ctl.signal)
+    if (!ctl.signal.aborted) detailVersion.value++
+  }
+  for (const r of need.split(',') as Reading[]) {
+    if (r === 'sizes') await p.ensureDimensions?.(list, progress(WORDS.sizes), ctl.signal)
+    else await read(r, list)
+    // A few items' files show which fields there are to pick from.
+    if (r === 'lists' && panel && !need.includes('files')) await read('files', sampleOf(list))
+    if (ctl.signal.aborted) return
+  }
+  measuring.value = undefined
+  dimVersion.value++
 })
 
 // Search and "Only saved" hide items. Filter and sort never remove anything.
@@ -502,7 +534,7 @@ async function wearAll() {
         <OutfitBuilder v-if="isOutfit" :provider="provider" />
         <template v-else>
           <header class="toolbar">
-            <FilterBar v-model:search="search" v-model:rules="rules" :sorts="sorts" :fields="fields" :matching="passes?.size" :measuring="measuring" @update:sorts="setSorts">
+            <FilterBar v-model:search="search" v-model:rules="rules" :sorts="sorts" :fields="fields" :matching="passes?.size" :measuring="measuring" @update:sorts="setSorts" @look="(f?: string) => (looked = f)">
               <template #title>
                 <h1 class="title">
                   <span class="text">{{ pageLabel }}</span> <small class="count"><template v-if="ready">{{ plural(items.length, 'item') }}</template></small>

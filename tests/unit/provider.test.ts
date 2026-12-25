@@ -172,7 +172,7 @@ describe('info', () => {
     const of = async (id: string) => Object.fromEntries((await lp.source!(item(id))).map((g) => [g.title, g.data]))
     const crown = await of('1')
     expect(crown['Cosmetics catalog']).toMatchObject({ id: 1, resource: expect.stringContaining('crown.gek.json'), releasedAt: '2023-05-01T12:00:00Z', geckolibCosmetic: true })
-    expect(crown['crown.gek.json']).toMatchObject({ path: item('1').fields.path, sha1: expect.any(String), 'Size (bytes)': String(item('1').fields.size) })
+    expect(crown['crown.gek.json']).toMatchObject({ path: item('1').fields.path, sha1: expect.any(String), 'Size (bytes)': item('1').fields.size })
     expect(crown['Inside crown.gek.json']).toEqual(CROWN_GEK)
     expect((await of('3'))['Inside blue.webp.mcmeta']).toEqual({ animation: { frametime: 2 } })
     // a shared model is one of its files

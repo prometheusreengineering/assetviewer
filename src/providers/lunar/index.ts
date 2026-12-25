@@ -651,9 +651,9 @@ export const lunarProvider: CosmeticProvider = {
 
   stats: () => ({ items: catalog!.entries.length, files: catalog!.files.size, indexes: LUNAR_INDEXES }),
 
-  source: async (item) => {
+  source: async (item, opts) => {
     const e = byId.get(item.id)
-    return e ? lunarSource(catalog!, e) : []
+    return e ? lunarSource(catalog!, e, opts?.files !== false) : []
   },
   repeats: () => ({
     ID: 'ID',

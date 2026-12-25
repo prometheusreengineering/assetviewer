@@ -111,8 +111,8 @@ describe('All providers', () => {
     expect(all.repeats!(it1)).toEqual({})
     stubs.dawn!.source = vi.fn(async () => [{ title: 'Index', data: { hash: 'x' } }])
     stubs.dawn!.repeats = () => ({ Name: 'Name' })
-    expect(await all.source!(it1)).toEqual([{ title: 'Index', data: { hash: 'x' } }])
-    expect(stubs.dawn!.source).toHaveBeenCalledWith(own)
+    expect(await all.source!(it1, { files: false })).toEqual([{ title: 'Index', data: { hash: 'x' } }])
+    expect(stubs.dawn!.source).toHaveBeenCalledWith(own, { files: false })
     expect(all.repeats!(it1)).toEqual({ Name: 'Name' })
     expect(stubs.lunar!.loadModel).not.toHaveBeenCalled()
     // measured later, on the provider's own item

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { stageOf } from '../detailFields'
 import { OPS, toArray, type Rule, type SortKey } from '../filtering'
 import type { FieldDef } from '../providers/types'
 
@@ -13,7 +14,32 @@ defineEmits<{ close: [] }>()
 
 const byKey = computed(() => new Map(props.fields.map((f) => [f.key, f])))
 const def = computed(() => byKey.value.get(field.value) ?? props.fields[0])
+/** Some details take a while to read for a whole page. */
+const hint = computed(() =>
+  !def.value?.lazy ? '' : stageOf(def.value.key) === 'models' ? 'Every model on this page is loaded for this once you use it, which can take a while.' : stageOf(def.value.key) === 'files' ? 'Reading a small file of every item on this page.' : '',
+)
 const countOf = (key: string) => rules.value.filter((r) => r.field === key).length
+
+// ---- the two lists of fields ----
+// Every detail is a field, so the lists are long: a search each, and headings.
+const MANY = 14
+const findField = ref('')
+const findOrder = ref('')
+function grouped(q: string, first: (f: FieldDef) => boolean) {
+  const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  const hit = (f: FieldDef) => words.every((w) => `${f.label} ${f.group ?? ''}`.toLowerCase().includes(w))
+  const out = new Map<string, FieldDef[]>()
+  for (const f of props.fields) {
+    if (!hit(f)) continue
+    // What is in use stands at the top, not somewhere down the list.
+    const g = first(f) ? '' : (f.group ?? '')
+    if (!out.has(g)) out.set(g, [])
+    out.get(g)!.push(f)
+  }
+  return [...out].sort(([a], [b]) => Number(b === '') - Number(a === '')).map(([title, list]) => ({ title, list }))
+}
+const toFilter = computed(() => grouped(findField.value, (f) => countOf(f.key) > 0))
+const toSort = computed(() => grouped(findOrder.value, (f) => level(f.key) >= 0))
 
 // ---- conditions ----
 // Rules can also come from a link, so new ids continue after the existing ones.
@@ -93,16 +119,22 @@ const unsort = (key: string) => (sorts.value = sorts.value.filter((s) => s.field
   <div class="filters" role="region" aria-label="Filter and sort" @keydown.esc.stop.prevent="$emit('close')">
     <section class="col by">
       <h2>Filter by</h2>
+      <input v-if="fields.length > MANY" v-model="findField" type="search" class="in seek" placeholder="Find a detail" aria-label="Find a detail to filter by" />
       <div class="list">
-        <button v-for="f in fields" :key="f.key" type="button" class="line" :class="{ on: f.key === def?.key }" :aria-pressed="f.key === def?.key" @click="field = f.key">
-          <span class="what">{{ f.label }}</span><span v-if="countOf(f.key)" class="mark" :aria-label="`${countOf(f.key)} set`">{{ countOf(f.key) }}</span>
-        </button>
+        <template v-for="g in toFilter" :key="g.title">
+          <h3 v-if="g.title">{{ g.title }}</h3>
+          <button v-for="f in g.list" :key="f.key" type="button" class="line" :class="{ on: f.key === def?.key }" :aria-pressed="f.key === def?.key" :title="f.label" @click="field = f.key">
+            <span class="what">{{ f.label }}</span><span v-if="countOf(f.key)" class="mark" :aria-label="`${countOf(f.key)} set`">{{ countOf(f.key) }}</span>
+          </button>
+        </template>
+        <p v-if="!toFilter.length" class="more">Nothing matches.</p>
       </div>
     </section>
 
     <section v-if="def" class="col edit">
       <h2>{{ def.label }}</h2>
       <div class="list">
+        <p v-if="hint" class="more hint">{{ hint }}</p>
         <div v-for="r in conditions" :key="r.id" class="cond">
           <div v-if="def.type === 'bool'" class="seg" role="group" :aria-label="def.label">
             <button type="button" :aria-pressed="typeof r.value !== 'boolean'" @click="change(r, { value: null })">Either</button>
@@ -141,8 +173,11 @@ const unsort = (key: string) => (sorts.value = sorts.value.filter((s) => s.field
 
     <section class="col order">
       <h2>Sort by</h2>
+      <input v-if="fields.length > MANY" v-model="findOrder" type="search" class="in seek" placeholder="Find a detail" aria-label="Find a detail to sort by" />
       <div class="list">
-        <div v-for="f in fields" :key="f.key" class="line sort" :class="{ on: level(f.key) >= 0 }">
+        <template v-for="g in toSort" :key="g.title">
+        <h3 v-if="g.title">{{ g.title }}</h3>
+        <div v-for="f in g.list" :key="f.key" class="line sort" :class="{ on: level(f.key) >= 0 }" :title="f.label">
           <button type="button" class="turn" :aria-pressed="level(f.key) >= 0" @click="order(f)">
             <span v-if="sorts.length > 1 && level(f.key) >= 0" class="mark">{{ level(f.key) + 1 }}</span>
             <span class="what">{{ f.label }}</span>
@@ -150,17 +185,22 @@ const unsort = (key: string) => (sorts.value = sorts.value.filter((s) => s.field
           </button>
           <button v-if="level(f.key) >= 0" type="button" class="drop" :title="`Don't sort by ${f.label}`" :aria-label="`Don't sort by ${f.label}`" @click="unsort(f.key)"><i class="pi pi-times" /></button>
         </div>
+        </template>
+        <p v-if="!toSort.length" class="more">Nothing matches.</p>
       </div>
     </section>
   </div>
 </template>
 
 <style scoped>
-.filters { display: grid; grid-template-columns: 11rem minmax(0, 1fr) 17rem; height: min(17rem, 45vh); }
+.filters { display: grid; grid-template-columns: 16rem minmax(0, 1fr) 18rem; height: min(22rem, 50vh); }
 .col { min-width: 0; min-height: 0; display: flex; flex-direction: column; border-right: 1px solid var(--av-border); }
 .col:last-child { border-right: 0; }
 h2 { margin: 0; padding: 0.8rem 1rem 0.4rem; font-size: 0.8rem; font-weight: 450; color: var(--av-mute); }
 .list { flex: 1; min-height: 0; overflow-y: auto; padding: 0 0.5rem 0.6rem; }
+h3 { margin: 0.7rem 0 0.2rem; padding: 0 0.5rem; font-size: 0.75rem; font-weight: 450; color: var(--av-mute); overflow-wrap: anywhere; }
+.in.seek { flex: none; width: auto; height: 2.1rem; margin: 0 1rem 0.4rem; font-size: 0.85rem; }
+.hint { margin: 0 0 0.7rem; }
 .edit .list { padding: 0.2rem 1rem 0.9rem; }
 .line { display: flex; align-items: center; gap: 0.5rem; width: 100%; min-height: 2rem; padding: 0 0.5rem; border: 0; border-radius: 9px; background: none; color: var(--av-soft); font: inherit; font-size: 0.875rem; text-align: left; cursor: pointer; }
 .line:hover { background: var(--av-card); }
@@ -199,6 +239,7 @@ button:focus-visible, .in:focus-visible { outline: 2px solid var(--p-primary-col
   .filters { display: block; height: auto; max-height: 55vh; overflow-y: auto; }
   .col { border-right: 0; border-bottom: 1px solid var(--av-border); }
   .col:last-child { border-bottom: 0; }
+  h3 { flex: none; align-self: center; margin: 0; }
   .by .list, .order .list { display: flex; gap: 0.25rem; overflow-x: auto; }
   .line { flex: none; width: auto; padding: 0 0.7rem; }
   .line.sort { padding: 0; }
