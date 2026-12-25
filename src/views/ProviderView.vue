@@ -24,8 +24,8 @@ import { applyView, decodeRules, decodeSorts, encodeRules, encodeSorts, mergeFie
 import { lazy, saveData, whenIdle } from '../lazy'
 import { describePage } from '../pageMeta'
 import { needProvider, providers } from '../providers'
-import { PROVIDERS } from '../providers/meta'
-import { COLLECTION_PREFIX, FAV, useCollections } from '../collections'
+import { ALL, PROVIDERS } from '../providers/meta'
+import { COLLECTION_PREFIX, FAV, mixesCategories, useCollections } from '../collections'
 import { askConfirm, askText, notify } from '../dialogs'
 import { clearSelection, MAX_COMPARE, selection, setSelection, toggleSelected } from '../selection'
 import type { CategoryDef, CosmeticItem, FieldDef } from '../providers/types'
@@ -511,7 +511,7 @@ async function wearAll() {
             </FilterBar>
             <input ref="importInput" type="file" accept="application/json,.json" hidden @change="importCollections" />
           </header>
-          <GridPlaceholder v-if="!ready || !Grid" :cols="cols" :view="view" />
+          <GridPlaceholder v-if="!ready || !Grid" :cols="cols" :view="view" :brief="provider.id !== ALL && !mixesCategories(category)" />
           <component
             :is="Grid"
             v-else
