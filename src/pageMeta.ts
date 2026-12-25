@@ -1,13 +1,13 @@
-// What search engines and browser tabs are told about the page. index.html has the same for the home page, except the
-// canonical address: the server sends that file for every page, and each has its own.
-const SITE = 'https://assetviewer.prometheusreengineer.ing'
-const meta = () => document.querySelector('meta[name="description"]')
-const HOME = { title: document.title, description: meta()?.getAttribute('content') ?? '' }
+// What browser tabs and search engines are told about the page. The Worker answers with the same for the page asked for
+// first (worker/pages.ts); this keeps up with where the viewer goes from there.
+import { HOME_DESCRIPTION, HOME_TITLE, tabTitle, type PageText } from './pageText'
 
-/** `path` is the address without what is searched, filtered or opened on the page. */
-export function describePage(path: string, { title, description } = HOME) {
-  document.title = title
-  meta()?.setAttribute('content', description)
+export const SITE = 'https://assetviewer.prometheusreengineer.ing'
+
+/** `path` is the address without what is searched or filtered on the page. */
+export function describePage(path: string, text?: PageText) {
+  document.title = text ? tabTitle(text.title) : HOME_TITLE
+  document.querySelector('meta[name="description"]')?.setAttribute('content', text?.description ?? HOME_DESCRIPTION)
   let link = document.querySelector<HTMLLinkElement>('link[rel="canonical"]')
   if (!link) {
     link = document.createElement('link')

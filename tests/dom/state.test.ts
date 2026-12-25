@@ -425,7 +425,7 @@ describe('download / router', () => {
     await router.push('/')
     expect(router.currentRoute.value.fullPath).toBe('/')
     await router.push('/lunar/cloak?q=x')
-    expect(router.currentRoute.value.params).toEqual({ provider: 'lunar', category: 'cloak' })
+    expect(router.currentRoute.value.params).toEqual({ provider: 'lunar', page: 'cloak' })
     await router.push('/essential')
     expect(router.currentRoute.value.params.provider).toBe('essential')
     // Anything else goes home rather than rendering an empty page.

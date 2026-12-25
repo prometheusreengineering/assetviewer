@@ -90,7 +90,7 @@ describe('CompareView', () => {
 })
 
 describe('CosmeticGrid', () => {
-  const props = (extra: Record<string, unknown> = {}) => ({ provider: fakeProvider(), items: ITEMS, cols: 3, selected: new Set<string>(), passes: null, ...extra })
+  const props = (extra: Record<string, unknown> = {}) => ({ provider: fakeProvider(), items: ITEMS, cols: 3, selected: new Set<string>(), passes: null, category: 'hat', linked: null, ...extra })
   it('cards in the requested number of columns, drawn by one shared renderer', async () => {
     const { wrapper } = await mountApp(CosmeticGrid, { props: props() })
     expect(wrapper.findAll('.card')).toHaveLength(4)
@@ -129,15 +129,16 @@ describe('CosmeticGrid', () => {
     await a.wrapper.setProps({ passes: null })
     expect(gray()).toEqual([false, false, false, false])
   })
-  it('clicking a card opens it via ?item=, closing removes it', async () => {
-    const { wrapper, router } = await mountApp(CosmeticGrid, { props: props(), path: '/lunar/hat?q=x' })
+  it('says which card was clicked, shows the one the address names, and says when it is closed', async () => {
+    const { wrapper } = await mountApp(CosmeticGrid, { props: props() })
     await wrapper.findAll('.card')[1]!.trigger('click')
+    expect(wrapper.emitted('open')).toEqual([[ITEMS[1]]])
+    await wrapper.setProps({ linked: ITEMS[1] })
     await settle(30)
-    expect(router.currentRoute.value.query).toEqual({ q: 'x', item: 'i1' })
     await vi.waitFor(() => expect($('.details .title')?.textContent).toBe('Image One'))
     press($('.details .close'))
     await settle()
-    expect(router.currentRoute.value.query).toEqual({ q: 'x' })
+    expect(wrapper.emitted('close')).toHaveLength(1)
   })
   it('?cmp= with 2+ known items opens the comparison', async () => {
     const { router } = await mountApp(CosmeticGrid, { props: props(), path: '/lunar/hat?cmp=m1,nope,i1' })

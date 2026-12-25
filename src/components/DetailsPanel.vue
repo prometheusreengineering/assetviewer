@@ -12,6 +12,7 @@ import { download } from '../download'
 import { formatBytes } from '../format'
 import { posesOf, useOutfit } from '../outfit'
 import type { CosmeticItem, CosmeticProvider, LoadedModel, RawFile, SourceGroup, Timeline } from '../providers/types'
+import { itemPath } from '../share'
 import { emoteInOutfit, playerEmoteId, showOnPlayer, skinName } from '../skin'
 import { setWireframe, Viewer } from '../three/viewer'
 import { autoRotate, freeRotate, sound, wireframe } from '../viewPrefs'
@@ -274,7 +275,7 @@ const copied = ref(false)
 async function copyLink() {
   try {
     // Beside the grid the first item shows without being in the address.
-    const { href } = router.resolve({ path: route.path, query: { ...route.query, item: props.item!.id } })
+    const href = itemPath(props.provider, props.item!) ?? router.resolve({ path: route.path, query: { ...route.query, item: props.item!.id } }).href
     await navigator.clipboard.writeText(new URL(href, location.href).href)
   } catch {
     return notify('Could not copy the link', 'The browser blocked clipboard access. Copy it from the address bar instead.', 'pi pi-exclamation-triangle')

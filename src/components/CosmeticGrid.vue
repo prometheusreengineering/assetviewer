@@ -14,15 +14,13 @@ const DetailsPanel = defineAsyncComponent(lazy(() => import('./DetailsPanel.vue'
 const CompareView = defineAsyncComponent(lazy(() => import('./CompareView.vue')))
 
 // selected: ids ticked; passes: scope ids passing the filter (scope = the selection if any, else all), null = no filter.
-const props = defineProps<{ provider: CosmeticProvider; items: CosmeticItem[]; cols: number; view?: 'grid' | 'list'; selected: Set<string>; passes: Set<string> | null }>()
-defineEmits<{ select: [id: string] }>()
+const props = defineProps<{ provider: CosmeticProvider; items: CosmeticItem[]; cols: number; view?: 'grid' | 'list'; selected: Set<string>; passes: Set<string> | null; category: string; linked: CosmeticItem | null }>()
+defineEmits<{ select: [id: string]; open: [item: CosmeticItem]; close: [] }>()
 const route = useRoute()
 const router = useRouter()
 const wide = useWide()
 
-// The open item lives in the URL (?item=id) so a link opens it directly.
 const lookup = (id: string) => props.provider.itemById?.(id) ?? props.items.find((it) => it.id === id)
-const linked = computed<CosmeticItem | null>(() => (typeof route.query.item === 'string' ? (lookup(route.query.item) ?? null) : null))
 // The panel beside the grid is never empty: it starts with the page's first item (which a search may hide later).
 const first = ref<string>()
 watch(
@@ -30,12 +28,8 @@ watch(
   (id) => (first.value ??= id),
   { immediate: true },
 )
-const opened = computed(() => linked.value ?? (wide.value && first.value ? (lookup(first.value) ?? null) : null))
-const openItem = (it: CosmeticItem) => router.replace({ query: { ...route.query, item: it.id } })
-function close() {
-  const { item: _, ...rest } = route.query
-  router.replace({ query: rest })
-}
+// `linked` is the one the address names (see ProviderView).
+const opened = computed(() => props.linked ?? (wide.value && first.value ? (lookup(first.value) ?? null) : null))
 
 // The open comparison is in the URL (?cmp=id,id); the selection bar starts it.
 const cmpItems = computed(() =>
@@ -59,11 +53,11 @@ const covered = computed(() => comparing.value || (!!opened.value && (expanded.v
 const grayOf = (id: string) =>
   props.selected.size > 0 ? !props.selected.has(id) || (!!props.passes && !props.passes.has(id)) : !!props.passes && !props.passes.has(id)
 // Below a card's name, what the page it is on leaves open: the client among all providers, the category where they mix.
-const mixed = computed(() => mixesCategories(route.params.category))
+const mixed = computed(() => mixesCategories(props.category))
 const aboutOf = (it: CosmeticItem) => [it.fields.provider, mixed.value && it.fields.category].filter(Boolean).join(' · ')
 const worn = computed(() => useOutfit(props.provider).wornIds.value)
 // A page of emotes plays them on their cards.
-const live = computed(() => !!props.provider.dressPlayer && !!route.params.category && route.params.category === poseCategory(props.provider))
+const live = computed(() => !!props.provider.dressPlayer && props.category === poseCategory(props.provider))
 
 onMounted(() => {
   whenIdle(() => {
@@ -87,14 +81,14 @@ onMounted(() => {
     :live="live"
     :list="view === 'list'"
     :paused="covered"
-    @open="openItem"
+    @open="(it) => $emit('open', it)"
     @select="(id) => $emit('select', id)"
   >
     <template #default="{ scroller }">
-      <CosmeticList :items="items" :selected="selected" :gray-of="grayOf" :worn="worn" :clients="!!provider.sources" :opened="opened?.id" :scroller="scroller" @open="openItem" @select="(id) => $emit('select', id)" />
+      <CosmeticList :items="items" :selected="selected" :gray-of="grayOf" :worn="worn" :clients="!!provider.sources" :opened="opened?.id" :scroller="scroller" @open="(it) => $emit('open', it)" @select="(id) => $emit('select', id)" />
     </template>
   </CardGrid>
-  <DetailsPanel v-if="usedPanel && !comparing" class="panel" :provider="provider" :item="opened" :sheet="!wide" @close="close" @expand="(v: boolean) => (expanded = v)" />
+  <DetailsPanel v-if="usedPanel && !comparing" class="panel" :provider="provider" :item="opened" :sheet="!wide" @close="$emit('close')" @expand="(v: boolean) => (expanded = v)" />
   <CompareView v-if="comparing" class="compare" :provider="provider" :items="cmpItems" @close="setCompare([])" @remove="(id: string) => setCompare(cmpItems.filter((it) => it.id !== id))" />
 </template>
 

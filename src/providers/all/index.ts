@@ -138,6 +138,7 @@ export const allProvider: CosmeticProvider = {
     ]
   },
   items: (category) => (category === EVERYTHING ? items : (categories.get(category)?.items ?? [])),
+  origin,
   itemById: (id) => byId.get(id),
 
   fields(category): FieldDef[] {

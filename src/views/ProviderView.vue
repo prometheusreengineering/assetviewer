@@ -27,14 +27,17 @@ import { needProvider, providers } from '../providers'
 import { ALL, PROVIDERS } from '../providers/meta'
 import { COLLECTION_PREFIX, FAV, mixesCategories, useCollections } from '../collections'
 import { askConfirm, askText, notify } from '../dialogs'
+import { categoryText, clientText, itemText, localText, outfitText } from '../pageText'
 import { sectionsOf, type Section } from '../sections'
+import { itemPath } from '../share'
+import { itemSlugs } from '../slugs'
 import { clearSelection, MAX_COMPARE, selection, setSelection, toggleSelected } from '../selection'
 import type { CosmeticItem, FieldDef } from '../providers/types'
 
 const LocalSetup = defineAsyncComponent(lazy(() => import('../components/LocalSetup.vue')))
 const OutfitBuilder = defineAsyncComponent(lazy(() => import('../components/OutfitBuilder.vue')))
 
-const props = defineProps<{ provider: string; category?: string }>()
+const props = defineProps<{ provider: string; page?: string; item?: string }>()
 const router = useRouter()
 const route = useRoute()
 const provider = computed(() => providers[props.provider]!)
@@ -47,13 +50,16 @@ const sections = shallowRef<Section[]>([])
 const hasOutfitPage = ref(false)
 // Bumped when a provider's data source changes (Essential: the viewer connected their folder).
 const reloadKey = ref(0)
+/** The page's id: its address says it in words (`/lunar/wings` is `dragon_wings`); the id itself works too. */
+const category = computed(() => sections.value.flatMap((s) => s.list).find((c) => c.slug === props.page)?.id ?? props.page)
 const needsSetup = ref(false)
 
 async function load(stale: () => boolean) {
   ready.value = false
   error.value = ''
+  sections.value = []
   if (!provider.value.available) return
-  if (!props.category || props.category === 'all-files') router.replace({ path: `/${props.provider}/everything`, query: route.query })
+  if (!props.page || props.page === 'all-files') router.replace({ path: `/${props.provider}/everything`, query: route.query })
   try {
     const p = await needProvider(props.provider)
     await p.load()
@@ -79,7 +85,7 @@ watch(
 )
 
 const plural = (n: number, word: string) => `${n.toLocaleString()} ${word}${n === 1 ? '' : 's'}`
-const isOutfit = computed(() => props.category === 'outfit')
+const isOutfit = computed(() => category.value === 'outfit')
 // An item page needs the grid's code: asked for along with the data, not after it.
 watch(isOutfit, (tool) => void (tool || loadGrid().catch(() => {})), { immediate: true })
 watch(
@@ -98,16 +104,51 @@ function itemsOn(id: string) {
   return e ? provider.value.items(e.category).filter((it) => it.render === e.render) : provider.value.items(id)
 }
 const collections = computed(() => useCollections(props.provider))
-const collection = computed(() => (props.category?.startsWith(COLLECTION_PREFIX) ? collections.value.get(props.category.slice(COLLECTION_PREFIX.length)) : undefined))
+const collection = computed(() => (category.value?.startsWith(COLLECTION_PREFIX) ? collections.value.get(category.value.slice(COLLECTION_PREFIX.length)) : undefined))
+// ---- the open item ----------------------------------------------------------
+// It is in the address, so a link opens it: as /lunar/wings/air-wings on its own page, else (All, a collection, a file)
+// as ?item=<id>. The build writes a page for search engines under the first kind (scripts/seo).
+const slugs = computed(() => {
+  const e = entryOf(category.value)
+  return !e || local.value || props.provider === ALL || e.render !== '3d' || e.category === 'everything' ? undefined : itemSlugs(itemsOn(e.id))
+})
+const linked = computed<CosmeticItem | null>(() => {
+  if (!ready.value) return null
+  if (props.item) {
+    for (const [id, slug] of slugs.value ?? []) if (slug === props.item) return provider.value.itemById?.(id) ?? null
+    return null
+  }
+  const id = route.query.item
+  return typeof id === 'string' ? (provider.value.itemById?.(id) ?? allItems.value.find((it) => it.id === id) ?? null) : null
+})
+function openItem(it?: CosmeticItem) {
+  const { item: _, ...query } = route.query
+  const slug = it && slugs.value?.get(it.id)
+  return router.replace({ name: 'page', params: { provider: props.provider, page: entryOf(category.value)?.slug ?? props.page, item: slug ?? '' }, query: it && !slug ? { ...query, item: it.id } : query })
+}
+// Older links name a page by its id and an item in the query.
+watch([ready, () => props.page, () => route.query.item], () => {
+  const slug = ready.value && entryOf(category.value)?.slug
+  if (slug && (slug !== props.page || (!props.item && linked.value && slugs.value?.has(linked.value.id)))) void openItem(linked.value ?? undefined)
+})
 // Tab title: the page you're on, then the app.
 watchEffect(() => {
-  const c = props.category
-  const label = !c ? '' : c === 'outfit' ? 'Outfit' : collection.value?.name ?? entryOf(c)?.title ?? ''
-  const name = provider.value.name
-  describePage(`/${props.provider}/${c ?? 'everything'}`, {
-    title: label ? `${label} · ${name} · Asset Viewer` : `${name} · Asset Viewer`,
-    description: `${label ? `${label}: browse` : 'Browse'}, preview in 3D, try on and download ${name} cosmetics. Unofficial Minecraft cosmetics viewer.`,
-  })
+  const e = entryOf(category.value)
+  const client = props.provider === ALL ? undefined : provider.value.name
+  const all = local.value ? localText(provider.value.name) : clientText(client, entryOf('everything')?.count ?? 0)
+  const own = linked.value && itemPath(provider.value, linked.value)
+  if (own) {
+    const from = provider.value.origin?.(linked.value!).provider.name ?? provider.value.name
+    return describePage(own, itemText(from, String(linked.value!.fields.category), linked.value!.name))
+  }
+  const text = isOutfit.value
+    ? outfitText(client, [])
+    : collection.value
+      ? { ...all, title: `${collection.value.name} · ${provider.value.name}` }
+      : e && e.category !== 'everything'
+        ? categoryText(client, e.title, e.count)
+        : all
+  describePage(`/${props.provider}/${e?.slug ?? props.page ?? 'everything'}`, text)
 })
 
 const search = ref('')
@@ -155,7 +196,7 @@ function cancelMeasure() {
 }
 onBeforeUnmount(cancelMeasure)
 // The last sort is remembered per category.
-const sortKey = () => `assetviewer.sort.${props.provider}.${props.category}`
+const sortKey = () => `assetviewer.sort.${props.provider}.${category.value}`
 function loadSort(): SortKey[] {
   try {
     const v = JSON.parse(localStorage.getItem(sortKey()) ?? '[]')
@@ -165,7 +206,7 @@ function loadSort(): SortKey[] {
   }
 }
 watch(
-  () => props.category,
+  () => props.page,
   () => {
     // A shared link (?q=&f=&s=) wins over the remembered sort.
     const q = route.query
@@ -179,9 +220,13 @@ watch(
   },
   { immediate: true },
 )
+// Which category it is may only be known once the catalog is there.
+watch(category, () => {
+  if (!sorts.value.length) sorts.value = loadSort()
+})
 // Keep the view in the URL so it can be shared (the outfit page manages its own query).
 function writeUrl() {
-  if (isOutfit.value || !props.category) return
+  if (isOutfit.value || !category.value) return
   const next = { ...route.query, q: search.value || undefined, f: encodeRules(rules.value) || undefined, s: encodeSorts(sorts.value) || undefined, sv: onlySaved.value ? '1' : undefined }
   if (next.q === route.query.q && next.f === route.query.f && next.s === route.query.s && next.sv === route.query.sv) return
   router.replace({ query: next })
@@ -200,9 +245,9 @@ function setSorts(v: SortKey[]) {
 }
 
 const allItems = computed<CosmeticItem[]>(() => {
-  if (!ready.value || !props.category || isOutfit.value) return []
+  if (!ready.value || !category.value || isOutfit.value) return []
   if (collection.value) return collection.value.items.map((id) => provider.value.itemById?.(id)).filter((it): it is CosmeticItem => !!it)
-  return itemsOn(props.category)
+  return itemsOn(category.value)
 })
 /** The provider's own fields, then every other detail read so far. */
 const fields = computed<FieldDef[]>(() => {
@@ -211,8 +256,8 @@ const fields = computed<FieldDef[]>(() => {
 })
 // A collection mixes categories: offer the union of their fields (multi options merged).
 const ownFields = computed<FieldDef[]>(() => {
-  if (!ready.value || !props.category || isOutfit.value) return []
-  if (!collection.value) return provider.value.fields(entryOf(props.category)?.category ?? props.category)
+  if (!ready.value || !category.value || isOutfit.value) return []
+  if (!collection.value) return provider.value.fields(entryOf(category.value)?.category ?? category.value)
   return mergeFields([...new Set(allItems.value.map((it) => it.category))].map((cat) => provider.value.fields(cat)))
 })
 
@@ -382,8 +427,8 @@ watch(cols, (c) => {
 
 // On a phone the sidebar folds behind a button (it would fill the screen) and closes once a page is picked.
 const menuOpen = ref(false)
-watch(() => [props.provider, props.category], () => (menuOpen.value = false))
-const pageLabel = computed(() => (isOutfit.value ? 'Outfit' : collection.value?.name ?? entryOf(props.category)?.title ?? 'Menu'))
+watch(() => [props.provider, category.value], () => (menuOpen.value = false))
+const pageLabel = computed(() => (isOutfit.value ? 'Outfit' : collection.value?.name ?? entryOf(category.value)?.title ?? 'Menu'))
 // Ids the catalog doesn't know (an item that was removed, a foreign import) are kept but not counted: they never show.
 const knownCount = (ids: string[]) => ids.filter((id) => provider.value.itemById?.(id)).length
 
@@ -395,7 +440,7 @@ onBeforeUnmount(() => clearTimeout(hoverTimer))
 function pointAt(e: Event) {
   clearTimeout(hoverTimer)
   const id = (e.target as Element).closest<HTMLElement>('[data-cat]')?.dataset.cat
-  if (!id || id === props.category || local.value || fetched.has(id) || saveData()) return
+  if (!id || id === category.value || local.value || fetched.has(id) || saveData()) return
   hoverTimer = setTimeout(() => {
     fetched.add(id)
     const p = provider.value
@@ -426,8 +471,8 @@ try {
 // Coming to a page unfolds the section it is in; folding it again then is up to the viewer.
 const arrived = ref<string>()
 watch(
-  [ready, () => props.category],
-  () => (arrived.value = collection.value ? COLLECTIONS : sections.value.find((s) => s.list.some((c) => c.id === props.category))?.id),
+  [ready, () => category.value],
+  () => (arrived.value = collection.value ? COLLECTIONS : sections.value.find((s) => s.list.some((c) => c.id === category.value))?.id),
   { immediate: true },
 )
 const isOpen = (id: string) => arrived.value === id || !!unfolded.value[id]
@@ -513,7 +558,7 @@ async function wearAll() {
                 <template v-for="s in sections" :key="s.id">
                   <button type="button" class="heading" :aria-expanded="isOpen(s.id)" @click="toggleSection(s.id)">{{ s.label }}<i :class="isOpen(s.id) ? 'pi pi-chevron-down' : 'pi pi-chevron-right'" /></button>
                   <template v-if="isOpen(s.id)">
-                    <RouterLink v-for="c in s.list" :key="c.id" :to="to(c.id)" class="row" :class="{ on: c.id === category }" :data-cat="c.id">
+                    <RouterLink v-for="c in s.list" :key="c.id" :to="to(c.slug)" class="row" :class="{ on: c.id === category }" :data-cat="c.id">
                       <span class="label">{{ c.label }}</span>
                       <span class="num">{{ c.count.toLocaleString() }}</span>
                     </RouterLink>
@@ -564,6 +609,10 @@ async function wearAll() {
             :view="view"
             :selected="selectedSet"
             :passes="passes"
+            :category="category ?? ''"
+            :linked="linked"
+            @open="openItem"
+            @close="openItem()"
             @select="toggleSelected"
           />
           <SelectionTray v-if="ready && selection.length" :provider="provider" :items="actionItems" :total="selection.length" @clear="clearSelection">

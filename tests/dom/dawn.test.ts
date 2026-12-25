@@ -42,7 +42,7 @@ describe('Dawn in the app', () => {
     await settle()
     expect(menu()).toContain('Language files (1)')
     expect(menu()).toContain('Emotes (2)')
-    expect(document.title).toBe('All · Dawn Client · Asset Viewer')
+    expect(document.title).toBe('Dawn Client cosmetics · Asset Viewer')
   })
 
   it('a category grid shows its cards', async () => {

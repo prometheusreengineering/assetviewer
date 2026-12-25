@@ -160,6 +160,8 @@ export interface CosmeticProvider {
   sourceFiles?(item: CosmeticItem): Promise<DownloadFile[]>
   /** Rough download size in bytes of sourceFiles(), from the index. */
   estimateSize?(item: CosmeticItem): number
+  /** The provider an item really comes from, for one that is made of others. */
+  origin?(item: CosmeticItem): { provider: CosmeticProvider; item: CosmeticItem }
   /** Looks up any item by id (deep links, collections). */
   itemById?(id: string): CosmeticItem | undefined
   /** Non-visual file items. */

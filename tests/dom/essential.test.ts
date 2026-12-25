@@ -32,7 +32,7 @@ describe('Essential setup', () => {
     await connect({ dumps: memorySource(fx.dumps), cache: memorySource(fx.cache) })
     await settle(30)
     expect($('.setup')).toBeNull()
-    expect(router.currentRoute.value.path).toBe('/essential/hat')
+    expect(router.currentRoute.value.path).toBe('/essential/hats')
     await settle(20)
     expect($$('.card .name').map((e) => e.textContent)).toEqual(['Test Hat'])
   })
