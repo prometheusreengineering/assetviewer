@@ -322,15 +322,17 @@ describe('All and collections', () => {
   it("a card says what the page leaves open: nothing in a category, the category in All, and what is worn", async () => {
     useOutfit(lunarProvider).clear()
     const { router } = await open('/lunar/cloak')
-    const subs = () => $$('.card .sub').map((e) => e.textContent)
+    const subs = () => $$('.card .text').map((e) => [...e.querySelectorAll('.sub, .worn')].map((x) => x.textContent).join(''))
     expect(subs()).toEqual(['', '', ''])
     await useOutfit(lunarProvider).wear(lunarProvider.itemById!('3')!)
     await settle()
     expect(subs()).toEqual(['', 'Worn', ''])
     await router.push('/lunar/everything')
     await settle(20)
-    const sub = (name: string) => $$('.card').find((e) => e.getAttribute('aria-label') === name)!.querySelector('.sub')!
-    expect([...sub('Blue Cloak').children].map((e) => e.textContent)).toEqual(['Cloaks', 'Worn'])
+    const sub = (name: string) => $$('.card').find((e) => e.getAttribute('aria-label') === name)!
+    expect(sub('Blue Cloak').querySelector('.sub')!.textContent).toBe('Cloaks')
+    // beside the name
+    expect(sub('Blue Cloak').querySelector('.head')!.textContent).toBe('Blue CloakWorn')
     expect($$('.side nav .pi')).toHaveLength(4) // only the folds
     useOutfit(lunarProvider).clear()
   })
