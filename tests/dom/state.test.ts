@@ -323,7 +323,7 @@ describe('skin', () => {
     expect(await a).toEqual({ width: 64, height: 64 })
     expect(canvases[0]).toMatchObject({ w: 64, h: 64 })
     expect(canvases[0]!.ctx.calls.filter((c) => c[0] === 'drawImage')).toHaveLength(3)
-    expect(fetch.mock.calls).toEqual([['https://mc-heads.net/skin/MHF_Steve']])
+    expect(fetch.mock.calls).toEqual([['https://mc-heads.net/skin/MHF_Steve', expect.anything()]])
   })
   it('a name loads that skin from mc-heads.net', async () => {
     stubCanvas()
@@ -332,7 +332,7 @@ describe('skin', () => {
     vi.stubGlobal('fetch', fetch)
     const s = await fresh<Skin>('../../src/skin')
     expect(await s.skinBitmap('A B')).toEqual({ width: 64, height: 64 })
-    expect(fetch).toHaveBeenCalledWith('https://mc-heads.net/skin/A%20B')
+    expect(fetch).toHaveBeenCalledWith('https://mc-heads.net/skin/A%20B', expect.anything())
   })
   it('legacy 64x32 skins are expanded, copying the right limbs to the left', async () => {
     const canvases = stubCanvas()

@@ -48,6 +48,48 @@ describe('fetching', () => {
     expect(cache.match).toHaveBeenCalledTimes(2)
   })
 
+  it('starts a download over when nothing arrives any more, before or within the answer', async () => {
+    vi.useFakeTimers()
+    const { caches, store } = fakeCaches()
+    let n = 0
+    const fetch = vi.fn((_url: string, { signal }: RequestInit) => {
+      const stalled = new Promise<never>((_, no) => signal!.addEventListener('abort', () => no(signal!.reason)))
+      if (++n === 1) return stalled
+      if (n === 3) return Promise.resolve(ok('whole'))
+      const body = new ReadableStream({ start: (c) => (c.enqueue(new TextEncoder().encode('ha')), void stalled.catch((e) => c.error(e))) })
+      return Promise.resolve(new Response(body))
+    })
+    vi.stubGlobal('caches', caches)
+    vi.stubGlobal('fetch', fetch)
+    const cdn = await load()
+    const text = cdn.getFileText('slow')
+    await vi.advanceTimersByTimeAsync(9_000)
+    expect(fetch).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(await text).toBe('whole')
+    expect(fetch).toHaveBeenCalledTimes(3)
+    expect(await store.get(cdn.fileUrl('slow'))!.text()).toBe('whole')
+  })
+
+  it('lets a slow download go on for as long as something arrives', async () => {
+    vi.useFakeTimers()
+    const fetch = vi.fn(async () => new Response(new ReadableStream({
+      async start(c) {
+        for (const part of ['a', 'b', 'c', 'd']) {
+          await new Promise((r) => setTimeout(r, 8_000))
+          c.enqueue(new TextEncoder().encode(part))
+        }
+        c.close()
+      },
+    })))
+    vi.stubGlobal('caches', undefined)
+    vi.stubGlobal('fetch', fetch)
+    const text = (await load()).getFileText('long')
+    await vi.advanceTimersByTimeAsync(40_000)
+    expect(await text).toBe('abcd')
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
   it('dedupes concurrent requests for the same url', async () => {
     let release!: () => void
     const gate = new Promise<void>((r) => (release = r))

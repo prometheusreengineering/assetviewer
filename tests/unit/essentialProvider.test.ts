@@ -102,7 +102,7 @@ describe('models', () => {
     fetchMock.mockClear()
     const m = await ep.loadModel(item('TEST_TOP'))
     expect(meshes(m.object)).toHaveLength(3)
-    expect(fetchMock).toHaveBeenCalledWith(`https://cdn.example/assets/${fx.hashes.TEST_TOP!['texture.png']}`)
+    expect(fetchMock).toHaveBeenCalledWith(`https://cdn.example/assets/${fx.hashes.TEST_TOP!['texture.png']}`, expect.anything())
     expect(m.variants).toBeUndefined()
   })
 

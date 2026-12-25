@@ -6,12 +6,50 @@ const inflight = new Map<string, Promise<ArrayBuffer>>()
 export const fileUrl = (hash: string) => `${CDN_BASE}/file/${hash}`
 export const indexUrl = (hash: string) => `${CDN_BASE}/index/${hash}`
 
-/** Retries network errors, 429 and 5xx with backoff (honouring Retry-After) so throttling degrades gracefully. */
-async function fetchRetry(url: string, attempts = 5): Promise<Response> {
+/** A download that stays silent this long is started over; each further try is given twice the time. */
+const STALLED = 10_000
+
+/** The body of a response. The request is given up when nothing arrives for `silence` ms, however long it takes in all. */
+async function download(url: string, silence: number): Promise<{ res: Response; buf?: ArrayBuffer }> {
+  const ctl = new AbortController()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const alive = () => {
+    clearTimeout(timer)
+    timer = setTimeout(() => ctl.abort(new Error(`No answer from ${url}`)), silence)
+  }
+  try {
+    alive()
+    const res = await fetch(url, { signal: ctl.signal })
+    if (!res.ok || !res.body) return { res, buf: res.ok ? await res.arrayBuffer() : undefined }
+    const chunks: Uint8Array<ArrayBuffer>[] = []
+    let size = 0
+    const reader = res.body.getReader()
+    for (;;) {
+      alive()
+      const { done, value } = await reader.read()
+      if (done) break
+      chunks.push(value)
+      size += value.length
+    }
+    if (chunks.length === 1 && chunks[0]!.byteLength === chunks[0]!.buffer.byteLength) return { res, buf: chunks[0]!.buffer }
+    const all = new Uint8Array(size)
+    let at = 0
+    for (const c of chunks) {
+      all.set(c, at)
+      at += c.length
+    }
+    return { res, buf: all.buffer }
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/** Retries network errors, stalls, 429 and 5xx with backoff (honouring Retry-After) so throttling degrades gracefully. */
+async function fetchRetry(url: string, attempts = 5): Promise<ArrayBuffer> {
   for (let i = 0; ; i++) {
     try {
-      const res = await fetch(url)
-      if (res.ok) return res
+      const { res, buf } = await download(url, STALLED * 2 ** i)
+      if (buf) return buf
       if (i >= attempts - 1 || (res.status !== 429 && res.status < 500)) throw new Error(`${res.status} ${url}`)
       const wait = Number(res.headers.get('Retry-After')) * 1000 || 0
       await new Promise((r) => setTimeout(r, Math.max(wait, 400 * 2 ** i)))
@@ -33,11 +71,9 @@ async function fetchCached(url: string): Promise<ArrayBuffer> {
   } catch {
     cache = undefined
   }
-  const res = await fetchRetry(url)
-  const copy = res.clone()
-  const buf = await res.arrayBuffer()
+  const buf = await fetchRetry(url)
   // Kept forever, so it has to be what the URL promises. Wrong bytes are still shown, just not remembered.
-  if (await matchesUrlHash(url, buf)) cache?.put(url, copy).catch(() => {})
+  if (await matchesUrlHash(url, buf)) cache?.put(url, new Response(buf)).catch(() => {})
   else console.warn(`Not caching ${url}: its content doesn't match the hash`)
   return buf
 }
@@ -72,9 +108,9 @@ export async function getFreshBuffer(url: string): Promise<ArrayBuffer> {
     cache = undefined
   }
   try {
-    const res = await fetchRetry(url, 3)
-    cache?.put(url, res.clone()).catch(() => {})
-    return await res.arrayBuffer()
+    const buf = await fetchRetry(url, 3)
+    cache?.put(url, new Response(buf)).catch(() => {})
+    return buf
   } catch (e) {
     const hit = await cache?.match(url).catch(() => undefined)
     if (hit) return hit.arrayBuffer()
@@ -86,9 +122,7 @@ export async function getFreshBuffer(url: string): Promise<ArrayBuffer> {
 export function getPlainBuffer(url: string): Promise<ArrayBuffer> {
   let p = inflight.get(url)
   if (!p) {
-    p = fetchRetry(url)
-      .then((r) => r.arrayBuffer())
-      .finally(() => inflight.delete(url))
+    p = fetchRetry(url).finally(() => inflight.delete(url))
     inflight.set(url, p)
   }
   return p
