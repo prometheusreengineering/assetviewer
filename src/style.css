@@ -1,13 +1,25 @@
 html, body, #app { height: 100%; margin: 0; }
 /*
  * Theme tokens. bg: the page; card: a control or panel resting on it; hover: raised (a pressed tab, a secondary button);
- * border: hairlines; soft and mute: second and third level text.
+ * border: hairlines; soft and mute: second and third level text;
+ * thumb: scrollbars. panel: the width of the details beside the cards, less on a narrow window so cards keep room.
  */
-:root { --av-bg: #fff; --av-card: #eef3f7; --av-hover: #dbe6f0; --av-border: #d3dde6; --av-text: #0f1a24; --av-soft: #2b3a48; --av-mute: #566675; --av-stage: #fff; --av-veil: rgb(15 26 36 / 0.45); color-scheme: light; }
-:root.app-dark { --av-bg: #000; --av-card: #0d0f13; --av-hover: #1a1f27; --av-border: #23272f; --av-text: #f8f8f8; --av-soft: #d3dae2; --av-mute: #8a96a3; --av-stage: #000; --av-veil: rgb(0 0 0 / 0.72); color-scheme: dark; }
+:root { --av-bg: #fff; --av-card: #eef3f7; --av-hover: #dbe6f0; --av-border: #d3dde6; --av-text: #0f1a24; --av-soft: #2b3a48; --av-mute: #566675; --av-stage: #fff; --av-veil: rgb(15 26 36 / 0.45); --av-thumb: #b7c5d2; --av-panel: clamp(332px, 34.6vw, 498px); color-scheme: light; }
+:root.app-dark { --av-bg: #000; --av-card: #0d0f13; --av-hover: #1a1f27; --av-border: #23272f; --av-text: #f8f8f8; --av-soft: #d3dae2; --av-mute: #8a96a3; --av-stage: #000; --av-veil: rgb(0 0 0 / 0.72); --av-thumb: #343b46; color-scheme: dark; }
 body { background: var(--av-bg); color: var(--av-text); font-family: 'Space Grotesk Variable', system-ui, sans-serif; font-weight: 450; font-size: 0.9375rem; }
 code, pre { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; }
 * { box-sizing: border-box; }
+/*
+ * Scrollbars: a slim bar without a track. Chromium ignores these pseudo-elements wherever scrollbar-width or
+ * scrollbar-color is set, so those are only for browsers without them (Firefox).
+ */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 5px; background: var(--av-thumb) content-box; }
+::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { background-color: var(--av-mute); }
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: var(--av-thumb) transparent; }
+}
 /* Uniform controls: an icon next to text is centred on it; a chevron marks buttons that open a menu. */
 .icon-text { display: inline-flex; align-items: center; gap: 0.4rem; }
 .chev { font-size: 0.7rem; margin-left: 0.15rem; }
