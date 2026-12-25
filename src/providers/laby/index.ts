@@ -215,8 +215,14 @@ export const labyProvider = simpleProvider<LabyEntry>({
     Position: e.item.fields.position as string | undefined,
     'Attached to': e.item.fields.attachedTo as string | undefined,
     'Default colors': e.options.colors.map((c) => `#${c}`).join(', '),
+    'Default side': e.options.right ? 'Right' : undefined,
+    'Default offset': e.options.offset.some(Boolean) ? `${e.options.offset.join(', ')} px` : undefined,
+    "Drawn with the player's skin": e.options.skin ? 'Yes' : undefined,
+    'Animated texture': e.item.fields.animatedTexture ? 'Yes' : undefined,
     Draft: e.item.fields.draft ? 'Yes' : undefined,
   }),
+  source: (e) => [e.emote ? { title: 'Emotes catalog', data: e.emote } : { title: 'Cosmetics catalog', data: e.cosmetic }],
+  repeats: { ID: 'ID', Kind: 'Type', Position: 'Position', 'Attached to': 'Attached to', Draft: 'Draft' },
   emoteCategory: 'emotes',
   async dress(worn, emote) {
     if (emote?.emote) return emoteModel(emote.emote, (slim) => loadWorn(worn, (e) => cosmeticModel(e, { raw: true, slim })))

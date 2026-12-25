@@ -112,6 +112,12 @@ export interface ProviderSource {
   state: 'ready' | 'connect' | 'failed'
 }
 
+/** Part of what a provider says about an item: an entry of its catalog, a line of its index, a file's contents. */
+export interface SourceGroup {
+  title: string
+  data: unknown
+}
+
 export interface CosmeticProvider {
   id: string
   name: string
@@ -160,6 +166,10 @@ export interface CosmeticProvider {
   stats?(): { items: number; files: number; indexes: string[] }
   /** Measures the lazy fields (image width/height) of the items; resolves when done. */
   ensureDimensions?(items: CosmeticItem[], onProgress: (done: number, total: number) => void, signal: AbortSignal): Promise<void>
-  /** Metadata lines shown in the modal. */
+  /** What the viewer has to say about the item: names, measurements and what it worked out from the files. */
   info?(item: CosmeticItem): Record<string, string>
+  /** Everything the provider itself says about the item, unabridged and as it came. */
+  source?(item: CosmeticItem): Promise<SourceGroup[]>
+  /** Rows of `info()` that only repeat a row of `source()`: info label -> source label. */
+  repeats?(item: CosmeticItem): Record<string, string>
 }

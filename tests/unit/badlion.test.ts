@@ -159,6 +159,10 @@ describe('provider', () => {
     warn.mockRestore()
   })
   it('a hat has its second part and its overlay, sits on the head, and ships its files', async () => {
+    const groups = await bp.source!(item('hat-1'))
+    expect(groups[0]).toMatchObject({ title: 'Cosmetics catalog', data: { type: 'HAT', cosmeticId: 1 } })
+    expect(groups.map((g) => g.title)).toContain('Model settings')
+    expect(groups.at(-1)!.data).toMatchObject({ path: expect.any(String), 'Stored size (bytes)': expect.any(Number) })
     const m = await bp.loadModel(item('hat-1'))
     const parts = meshes(m.object)
     expect(parts).toHaveLength(3)

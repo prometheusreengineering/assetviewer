@@ -208,6 +208,10 @@ describe('Laby models', () => {
     expect(drawn().length).toBeGreaterThan(1)
     m.dispose()
   })
+  it('hands out its catalog entry whole', async () => {
+    expect(await lp.source!(item('c1'))).toEqual([{ title: 'Cosmetics catalog', data: expect.objectContaining({ id: 1, type: 'COSMETIC' }) }])
+    expect(await lp.source!(item('e1'))).toEqual([{ title: 'Emotes catalog', data: expect.objectContaining({ id: 1 }) }])
+  })
   it('offers its files, without the ones it doesn\'t have', async () => {
     expect((await lp.sourceFiles!(item('c4'))).map((f) => f.name)).toEqual(['geo.json', 'animation.json'])
     expect((await lp.sourceFiles!(item('c1'))).map((f) => f.name)).toEqual(['geo.json', 'animation.json', 'texture.png'])

@@ -1,6 +1,6 @@
 // What the newer providers have in common: a flat list of entries behind the CosmeticProvider interface.
 import { fetchImageSize } from '../dimensions'
-import type { CategoryDef, CosmeticItem, CosmeticProvider, DownloadFile, FieldDef, FieldType, LoadedModel } from './types'
+import type { CategoryDef, CosmeticItem, CosmeticProvider, DownloadFile, FieldDef, FieldType, LoadedModel, SourceGroup } from './types'
 
 export const EVERYTHING = 'everything'
 export const OUTFIT = 'outfit'
@@ -29,6 +29,9 @@ export interface SimpleSpec<E extends SimpleEntry> {
   model(e: E, opts: { raw: boolean; slim: boolean }): Promise<LoadedModel>
   sources(e: E): Promise<DownloadFile[]>
   info(e: E): Record<string, string | undefined>
+  /** Everything the provider says about it, and the info rows that repeat some of it (see CosmeticProvider). */
+  source(e: E): SourceGroup[] | Promise<SourceGroup[]>
+  repeats?: Record<string, string>
   /** Bytes sources() will download, roughly. */
   estimate(e: E): number
   dress?(worn: E[], emote?: E): Promise<LoadedModel>
@@ -152,6 +155,8 @@ export function simpleProvider<E extends SimpleEntry>(spec: SimpleSpec<E>): Simp
       await Promise.all(Array.from({ length: 8 }, worker))
     },
     stats: () => ({ items: entries().length, files: catalog?.files ?? 0, indexes: [] }),
+    source: async (item) => spec.source(need(item)),
+    repeats: () => spec.repeats ?? {},
     info(item) {
       const e = byId.get(item.id)
       if (!e) return {}

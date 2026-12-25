@@ -149,6 +149,7 @@ describe('info', () => {
     expect(rows).toEqual({
       Type: '3D model',
       Category: 'Hats',
+      'Drawn as': 'Its own model',
       ID: '1',
       Released: '2023-05-01',
       Themes: 'FANCY',
@@ -166,6 +167,25 @@ describe('info', () => {
     expect(lp.info!(item('res:badges/gold.png'))).toMatchObject({ Type: '2D image', Category: 'Badges', Description: 'Shiny', Path: 'badges/gold.png' })
     expect(lp.info!(item('res:badges/gold.png')).ID).toBeUndefined()
     expect(lp.info!(item('res:cosmetics.json')).Type).toBe('File')
+  })
+  it("the provider's own data, field by field", async () => {
+    const of = async (id: string) => Object.fromEntries((await lp.source!(item(id))).map((g) => [g.title, g.data]))
+    const crown = await of('1')
+    expect(crown['Cosmetics catalog']).toMatchObject({ id: 1, resource: expect.stringContaining('crown.gek.json'), releasedAt: '2023-05-01T12:00:00Z', geckolibCosmetic: true })
+    expect(crown['crown.gek.json']).toMatchObject({ path: item('1').fields.path, sha1: expect.any(String), 'Size (bytes)': String(item('1').fields.size) })
+    expect(crown['Inside crown.gek.json']).toEqual(CROWN_GEK)
+    expect((await of('3'))['Inside blue.webp.mcmeta']).toEqual({ animation: { frametime: 2 } })
+    // a shared model is one of its files
+    expect(await of('4')).toHaveProperty(['tophat.obj'])
+    const wave = await of('emote:1')
+    expect(wave['Emote list']).toMatchObject({ name: 'wave_hello', author: 'Bob' })
+    expect(wave['Prop hat_prop']).toBeDefined()
+    expect(wave['Particle effect']).toHaveProperty('morphs')
+    expect((await of('res:badges/gold.png'))['Badge list']).toMatchObject({ id: 7, description: 'Shiny' })
+    expect((await of('res:sprays/heart.gif'))['Spray list']).toMatchObject({ id: 8 })
+    // in no catalog: only what the index knows
+    expect(Object.keys(await of('unlisted:cosmetics/cloaks/unl.webp'))).toEqual(['unl.webp', 'Inside unl.webp.mcmeta'])
+    expect(await lp.source!({ id: 'x', name: 'x', category: 'x', fields: {}, render: 'file' })).toEqual([])
   })
   it('shows dimensions once measured, and nothing for unknown items', () => {
     const it1 = { ...item('5'), fields: { ...item('5').fields, width: 8, height: 4 } }

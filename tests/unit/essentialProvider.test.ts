@@ -1,6 +1,7 @@
 import { Mesh, Vector3, type Object3D, type Texture } from 'three'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { connect, essentialProvider as ep, essentialState, forget } from '../../src/providers/essential'
+import { dumpDetails } from '../../src/providers/essential/catalog'
 import { memorySource } from '../../src/providers/essential/localData'
 import { essentialFixture } from '../fixtures/essential'
 import { installBitmapStubs } from '../helpers/bitmaps'
@@ -55,6 +56,14 @@ describe('connected catalog', () => {
     expect(keys).toEqual(expect.arrayContaining(['name', 'category', 'rarity', 'price', 'themes', 'collections', 'variants', 'slots', 'hasAnimation']))
     expect(ep.fields('everything').find((f) => f.key === 'rarity')!.options).toEqual(['Rare', 'Epic'])
     expect(ep.info!(item('TEST_HAT'))).toMatchObject({ Rarity: 'Rare', Price: '600 coins', Themes: 'Spring', Collections: 'January 2026', Variants: 'blue, red', ID: 'TEST_HAT' })
+  })
+
+  it('the dump in words, with every file', async () => {
+    const groups = await ep.source!(item('TEST_HAT'))
+    expect(groups[0]).toMatchObject({ title: 'Cosmetic', data: { ID: 'TEST_HAT', Price: 600 } })
+    expect(groups[0]!.data).not.toHaveProperty('q')
+    expect(groups.find((g) => g.title === 'geometry.steve.json')!.data).toMatchObject({ sha256: expect.stringMatching(/^[0-9a-f]{64}$/) })
+    expect(dumpDetails({ a: 'X', b: 'HAT', z: 1 } as never)).toEqual({ ID: 'X', Category: 'HAT', 'Field "z"': 1 })
   })
 
   it('connecting a folder without dumps fails clearly', async () => {

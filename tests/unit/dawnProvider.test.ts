@@ -66,6 +66,13 @@ describe('catalog in the UI', () => {
     expect(dp.info!(item('hats/testHatBlue'))).toMatchObject({ Type: '3D model', Category: 'Hats', Collection: 'Test', 'Variant of': 'Test Hat', 'Animated model': 'Yes', Path: `${G}hats/testHatBlue.webp` })
   })
 
+  it("the provider's own data: index entries and the .meta.json", async () => {
+    const groups = await dp.source!(item('hats/testHat'))
+    expect(groups.map((g) => g.title)).toEqual(expect.arrayContaining(['testHat.webp', 'testHat.geo.json', 'Inside testHat.meta.json']))
+    expect(groups.find((g) => g.title === 'testHat.webp')!.data).toMatchObject({ name: `${G}hats/testHat.webp`, hash: expect.stringMatching(/^[0-9a-f]{40}$/), url: expect.any(String) })
+    expect(await dp.source!({ id: 'x', name: 'x', category: 'x', fields: {}, render: 'file' })).toEqual([])
+  })
+
   it('stats, indexed files and their owners', () => {
     expect(dp.stats!()).toMatchObject({ items: dp.items(EVERYTHING).length, files: DAWN_FILES.length })
     expect(dp.stats!().indexes[0]).toMatch(/^[0-9a-f]{40}$/)

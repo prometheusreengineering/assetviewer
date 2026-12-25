@@ -122,6 +122,7 @@ describe('PolyPlus models', () => {
   it('offers every variant for download', async () => {
     const names = (await pp.sourceFiles!(item('1'))).map((f) => f.name)
     expect(names).toEqual(expect.arrayContaining(['Blue/hat.geo.json', 'Blue (slim)/hat.png', 'Red (2)/hat.png']))
+    expect(await pp.source!(item('1'))).toEqual([{ title: 'Cosmetics catalog', data: API.cosmetics.find((c) => c.id === 1) }])
     expect((await pp.sourceFiles!(item('3'))).map((f) => f.name)).toEqual(['cape.png'])
   })
   it('hangs each boot on its own leg', async () => {
