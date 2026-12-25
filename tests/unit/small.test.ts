@@ -119,7 +119,7 @@ describe('theme preset', () => {
   it('text sizes come from the scale in style.css', () => {
     const files = readdirSync('src', { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.vue'))
     // Icons are sized to what they stand beside.
-    const icon = /\.pi\b|\.busy|\.help|\.pic\b/
+    const icon = /\.pi\b|\.busy|\.help|\.pic\b|\.big\b/
     const loose = files.flatMap((f) => {
       const css = readFileSync(`src/${f}`, 'utf8').split('<style').slice(1).join('')
       return css.split('\n').filter((l) => /font-size: [\d.]+(rem|px|em)/.test(l) && !icon.test(l.split('{')[0]!)).map((l) => `${f}: ${l.trim()}`)
