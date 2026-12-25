@@ -1,6 +1,7 @@
 // The whole app (App + ProviderView + the real Lunar provider) on the fixture CDN.
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../../src/App.vue'
+import { LUNAR_INDEXES } from '../../src/config'
 import { lunarProvider } from '../../src/providers/lunar'
 import { clearSelection } from '../../src/selection'
 import { useCollections } from '../../src/collections'
@@ -66,7 +67,7 @@ describe('app shell', () => {
     const foot = $('.foot')!.textContent!
     expect(foot).toContain('Not affiliated with Lunar Client')
     expect(foot).toContain('Lunar Client: 47 items')
-    expect($$('.foot code').map((c) => c.textContent)).toEqual(['8a23771', 'fd50b83'])
+    expect($$('.foot code').map((c) => c.textContent)).toEqual(LUNAR_INDEXES.map((h) => h.slice(0, 7)))
     expect($('.foot a')!.getAttribute('href')).toBe('https://github.com/prometheusreengineering/assetviewer')
   })
 
