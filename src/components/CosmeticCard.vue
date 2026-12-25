@@ -115,8 +115,8 @@ onBeforeUnmount(() => {
       <i v-else-if="state === 'error'" class="pi pi-exclamation-triangle" title="Failed to load" />
     </div>
     <div class="text">
-      <div class="name" :title="item.name">{{ item.name }}</div>
-      <div v-if="!plain" class="sub"><span v-if="info" class="info">{{ info }}</span><span v-if="worn" class="worn">Worn</span></div>
+      <div class="head"><div class="name" :title="item.name">{{ item.name }}</div><span v-if="worn && !plain" class="worn">Worn</span></div>
+      <div v-if="!plain" class="sub">{{ info }}</div>
     </div>
     <template v-if="!plain">
       <div class="pick" :class="{ show: selecting || selected }" @click.stop>
@@ -157,14 +157,13 @@ onBeforeUnmount(() => {
 .filetile { display: grid; place-items: center; gap: 0.25rem; color: var(--av-mute); font-size: 0.8rem; }
 .filetile .pi { font-size: 2.2rem; }
 /* CardGrid counts on these heights (NAME_REM, BRIEF_REM, PLAIN_REM). */
-.name { height: 1.4rem; line-height: 1.4rem; padding: 0 0.8rem; font-size: 0.875rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sub { display: flex; height: 1.7rem; line-height: 1.2rem; padding: 0 0.8rem; font-size: 0.775rem; color: var(--av-mute); white-space: nowrap; }
-/* On a narrow card the rest is cut short before this is. */
-.info { overflow: hidden; text-overflow: ellipsis; }
-.info + .worn::before { content: '·'; margin: 0 0.3em; color: var(--av-mute); }
-.worn { flex: none; color: var(--p-primary-color); }
+.head { display: flex; padding: 0 0.8rem; }
+.name { flex: 1; min-width: 0; height: 1.4rem; line-height: 1.4rem; font-size: 0.875rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sub { height: 1.7rem; line-height: 1.2rem; padding: 0 0.8rem; font-size: 0.775rem; color: var(--av-mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A long name is cut short before this is. */
+.worn { flex: none; padding-left: 0.6rem; line-height: 1.4rem; font-size: 0.775rem; color: var(--p-primary-color); }
 .brief .text { display: flex; align-items: center; height: 2.6rem; padding-bottom: 0.3rem; }
-.brief .name { flex: 1; min-width: 0; }
+.brief .head { flex: 1; min-width: 0; }
 .brief .sub { flex: none; height: auto; padding-left: 0; }
 .brief .sub:empty { display: none; }
 .plain .name { height: 1.9rem; font-size: 0.8rem; text-align: center; }
