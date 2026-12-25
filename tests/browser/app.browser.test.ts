@@ -30,7 +30,7 @@ afterAll(() => app.unmount())
 describe('app in the browser', () => {
   it('loads the cloak category from the live CDN', async () => {
     await expect.poll(() => $$('.card').length, { timeout: 60_000 }).toBeGreaterThan(10)
-    expect(document.title).toBe('Cloaks · Lunar Client · Asset Viewer')
+    expect(document.title).toBe('Lunar Client cloaks · Asset Viewer')
     expect($('.toolbar .count')!.textContent).toMatch(/[\d,]+ items/)
     // the shared WebGL canvas sits over the grid
     expect($('.grid-wrap canvas')).toBeTruthy()
@@ -51,7 +51,7 @@ describe('app in the browser', () => {
   it('opening a card shows the 3D preview with a WebGL canvas', async () => {
     $$('.card')[0]!.click()
     await expect.poll(() => $('.details .canvas canvas'), { timeout: 60_000 }).toBeTruthy()
-    await expect.poll(() => location.search).toContain('item=')
+    await expect.poll(() => location.pathname).toMatch(/^\/lunar\/cloaks\/./)
     $('.expand')!.click()
     await expect.poll(() => $('.details')!.classList.contains('expanded')).toBe(true)
     $('.expand')!.click()

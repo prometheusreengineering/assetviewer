@@ -76,7 +76,7 @@ describe('app shell', () => {
     expect(menu()).not.toContain('Favorites (0)')
     expect(menu()).not.toContain('All (16)')
     expect(heading('3D').getAttribute('aria-expanded')).toBe('false')
-    expect(document.title).toBe('All · Lunar Client · Asset Viewer')
+    expect(document.title).toBe('Lunar Client cosmetics · Asset Viewer')
   })
 
   it('the home button leads to the one home page, and a provider picked there opens', async () => {
@@ -109,14 +109,14 @@ describe('app shell', () => {
     expect($('.title .text')!.textContent).toBe('Hats (2D)')
     // arriving there unfolds the section
     expect(byText('2D', 'button.heading')!.getAttribute('aria-expanded')).toBe('true')
-    expect(menuItem('Hats').getAttribute('href')).toBe('/lunar/hat')
+    expect(menuItem('Hats').getAttribute('href')).toBe('/lunar/hats')
   })
 
   it('links from when addresses came after a # lead to the same page', async () => {
     const { router } = await open('/#/lunar/cloak?q=blue')
-    expect(router.currentRoute.value.fullPath).toBe('/lunar/cloak?q=blue')
+    expect(router.currentRoute.value.fullPath).toBe('/lunar/cloaks?q=blue')
     expect(cards()).toEqual(['Blue Cloak'])
-    expect($<HTMLLinkElement>('link[rel=canonical]')!.href).toBe('https://assetviewer.prometheusreengineer.ing/lunar/cloak')
+    expect($<HTMLLinkElement>('link[rel=canonical]')!.href).toBe('https://assetviewer.prometheusreengineer.ing/lunar/cloaks')
     // also pasted into a tab that is open already, and never to another site
     await router.push('/lunar/hat#//evil.example/x')
     expect(router.currentRoute.value.path).toBe('/')
@@ -203,7 +203,7 @@ describe('category grid', () => {
     await open('/lunar/cloak')
     expect(count()).toBe('3 items')
     expect(cards()).toEqual(['12', 'Blue Cloak', 'Unl'])
-    expect(document.title).toBe('Cloaks · Lunar Client · Asset Viewer')
+    expect(document.title).toBe('Lunar Client cloaks · Asset Viewer')
     expect(menuItem('Cloaks').classList.contains('on')).toBe(true)
   })
 
@@ -283,18 +283,32 @@ describe('category grid', () => {
     expect($('.zoom')).toBeNull()
   })
 
-  it('opening a card puts it in the URL and shows the details', async () => {
-    const { router } = await open('/lunar/cloak')
+  it('opening a card puts it in the address and the title, and shows the details', async () => {
+    const { router } = await open('/lunar/cloaks?s=name:asc')
     press($$('.card')[1]!)
     await settle(30)
-    expect(router.currentRoute.value.query.item).toBe('3')
+    expect(router.currentRoute.value.fullPath).toBe('/lunar/cloaks/blue-cloak?s=name:asc')
+    expect(document.title).toBe('Blue Cloak, Lunar Client cloak · Asset Viewer')
     await vi.waitFor(() => expect($('.details .title')?.textContent).toBe('Blue Cloak'))
     expect($('.info')!.textContent).toContain('Cloaks')
   })
 
   it('a deep link opens the details directly', async () => {
-    await open('/lunar/hat?item=1')
+    await open('/lunar/hats/crown')
     await vi.waitFor(() => expect($('.details .title')?.textContent).toBe('Crown'))
+  })
+
+  it('an older deep link leads to the address the item has now', async () => {
+    const { router } = await open('/lunar/hat?item=1&q=cr')
+    await vi.waitFor(() => expect($('.details .title')?.textContent).toBe('Crown'))
+    expect(router.currentRoute.value.fullPath).toBe('/lunar/hats/crown?q=cr')
+  })
+
+  it('on a mixed page the open item is in the query, and its own page is the canonical one', async () => {
+    const { router } = await open('/lunar/everything?item=1')
+    await vi.waitFor(() => expect($('.details .title')?.textContent).toBe('Crown'))
+    expect(router.currentRoute.value.fullPath).toBe('/lunar/everything?item=1')
+    expect($<HTMLLinkElement>('link[rel=canonical]')!.href).toBe('https://assetviewer.prometheusreengineer.ing/lunar/hats/crown')
   })
 
   it('3D cards load their models through the shared renderer once visible', async () => {

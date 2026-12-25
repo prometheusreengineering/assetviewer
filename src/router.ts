@@ -9,7 +9,7 @@ export const routes: RouteRecordRaw[] = [
   { path: '/', component: HomeView },
   // Each provider used to have a home page of its own.
   { path: `${provider}/home`, redirect: '/' },
-  { path: `${provider}/:category?`, component: ProviderView, props: true },
+  { path: `${provider}/:page?/:item?`, name: 'page', component: ProviderView, props: true },
   // Anything else would render nothing.
   { path: '/:pathMatch(.*)*', redirect: '/' },
 ]
