@@ -2,6 +2,10 @@
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 
+# The pictures links are shown with: named by what they show (scripts/seo.mjs). The list of them changes.
+/cards/*.jpg
+  Cache-Control: public, max-age=31536000, immutable
+
 # connect-src allows any https host: Essential files missing from the viewer's cache are downloaded from the URLs in their own dumps.
 /*
   X-Content-Type-Options: nosniff
