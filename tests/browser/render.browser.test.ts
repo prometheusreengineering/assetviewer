@@ -201,7 +201,9 @@ describe('SharedRenderer', () => {
     const { sr, a, b, r, frame } = grid()
     await sr.add({ el: a, object: cube() })
     await sr.add({ el: b, object: cube(), gray: true })
+    // On a busy machine the second first drawing can wait for the next frame (UPLOAD_BUDGET).
     frame(16)
+    frame(32)
     const [cr, cg, cb, ca] = shown(r, 100, 100)
     const [gr, gg, gb, ga] = shown(r, 300, 100)
     expect(ca).toBe(255)
