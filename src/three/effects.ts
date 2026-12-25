@@ -1,6 +1,6 @@
 // Particle effects cued by Bedrock animations (`particle_effects` timelines), as Essential cosmetics use them:
 // at a cue's time the named effect starts at a geometry locator and then runs its own emitter lifetime.
-import { Group, Matrix4, type Object3D, type Texture } from 'three'
+import { Group, Matrix4, Vector3, type Object3D, type Texture } from 'three'
 import type { FnLib } from './animation/molang'
 import { Emitter, eventEffects, type Scheme } from './particles'
 
@@ -54,6 +54,16 @@ export interface LoadedEffect {
   shared?: boolean
 }
 
+const _x = new Vector3()
+const _y = new Vector3()
+const _z = new Vector3()
+/** The matrix without its scale (mirroring stays): locators sit in a rig of pixels, particle shapes are in blocks. */
+function unscaled(m: Matrix4): Matrix4 {
+  const at = new Vector3().setFromMatrixPosition(m)
+  m.extractBasis(_x, _y, _z)
+  return m.makeBasis(_x.normalize(), _y.normalize(), _z.normalize()).setPosition(at)
+}
+
 /**
  * Runs the cued effects of a model. `space` is the object the particles are drawn in (they are its children);
  * emitters follow their locator (or `space` itself without one).
@@ -68,7 +78,7 @@ export class EffectPlayer {
   private effects: Map<string, LoadedEffect>
   private lib: FnLib
 
-  constructor(cues: ParticleCue[], effects: Map<string, LoadedEffect>, locators: Map<string, Object3D>, space: Object3D, lib: FnLib = new Map()) {
+  constructor(cues: ParticleCue[], effects: Map<string, LoadedEffect>, locators: Map<string, Object3D>, space: Object3D, lib: FnLib = new Map(), blocks = false) {
     this.effects = effects
     this.lib = lib
     const inv = new Matrix4()
@@ -80,7 +90,9 @@ export class EffectPlayer {
       const e = new Emitter(fx.scheme, lib, fx.texture, () => {
         // Emitter transform in the particle group's space (the group is a child of `space`).
         inv.copy(space.matrixWorld).invert()
-        return at ? out.copy(inv).multiply(at.matrixWorld) : out.identity()
+        if (!at) return out.identity()
+        out.copy(inv).multiply(at.matrixWorld)
+        return blocks ? unscaled(out) : out
       })
       if (fx.texture && !fx.shared) this.textures.add(fx.texture)
       e.onEvent = this.spawnEvent

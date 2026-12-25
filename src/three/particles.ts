@@ -74,6 +74,8 @@ export function curveValue(c: Curve, s: Scope): number {
 }
 
 interface Particle {
+  /** On the floor since its last landing event. */
+  landed?: boolean
   x: number
   y: number
   z: number
@@ -219,6 +221,8 @@ export class Emitter {
   private perUpdate?: Compiled
   /** Ground collision (the floor of the space the particles live in, y = 0): radius, bounce, drag, or vanish. */
   private collision?: { enabled: Compiled; radius: number; restitution: number; drag: number; expire: boolean }
+  private hitEvents: string[] = []
+  private perRender?: Compiled
   private createEvents: string[] = []
   private expireEvents: string[] = []
   /** Called with an effect id and a position (in the particles' space) when a lifetime event fires. */
@@ -335,12 +339,16 @@ export class Emitter {
         drag: Number(col.collision_drag) || 0,
         expire: !!col.expire_on_contact,
       }
+      const hits: { event?: string }[] = Array.isArray(col.events) ? col.events : col.events ? [col.events] : []
+      this.hitEvents = hits.flatMap((h) => eventEffects(e.events, h.event))
     }
     const le = c['minecraft:particle_lifetime_events']
     this.createEvents = eventEffects(e.events, le?.creation_event)
     this.expireEvents = eventEffects(e.events, le?.expiration_event)
     const init = c['minecraft:emitter_initialization']
     this.perUpdate = init?.per_update_expression ? compile(String(init.per_update_expression), lib) : undefined
+    const perRender = c['minecraft:particle_initialization']?.per_render_expression
+    this.perRender = perRender ? compile(String(perRender), lib) : undefined
     this.initExpr = init?.creation_expression ? compile(String(init.creation_expression), lib) : undefined
 
     this.buildGeometry()
@@ -558,6 +566,9 @@ export class Emitter {
         p.z += p.vz * dt
         const col = this.collision
         if (col && !this.local && p.y - col.radius < 0 && col.enabled(s) !== 0) {
+          // Once per landing: something lying on the floor touches it every step.
+          if (this.hitEvents.length && !p.landed) this.fire(this.hitEvents, p, m)
+          p.landed = true
           if (col.expire) {
             if (this.expireEvents.length) this.fire(this.expireEvents, p, m)
             continue
@@ -571,7 +582,7 @@ export class Emitter {
             p.vx *= k
             p.vz *= k
           }
-        }
+        } else if (col && p.y - col.radius > 0.01) p.landed = false
       }
       p.rotRate += (this.rotAccel(s) - this.rotDrag(s) * p.rotRate) * dt
       p.rot += p.rotRate * dt
@@ -592,6 +603,7 @@ export class Emitter {
     for (let i = 0; i < n; i++) {
       const p = this.parts[i]!
       this.setVars(p)
+      this.perRender?.(s)
       let x = p.x
       let y = p.y
       let z = p.z
