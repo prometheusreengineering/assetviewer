@@ -402,28 +402,14 @@ function toggleRes(open: boolean) {
 const resShown = (list: CategoryDef[]) => resOpen.value || list.some((c) => c.id === props.category)
 const to = (id: string) => `/${props.provider}/${id}`
 
-// Turning models instead of icons, once the page itself is done and where they are on screen.
+// The dressed player, once the page itself is done and where it is on screen.
 const sideMenu = ref<HTMLElement>()
 const sideLayer = ref<HTMLElement>()
 provideMinis(sideMenu, sideLayer)
-// A few specks of an effect say nothing at this size.
-const NO_PICTURE = new Set(['everything', 'auras'])
 const pictures = ref(false)
 watch(ready, (r) => {
   pictures.value = false
   if (r && !saveData() && !window.matchMedia?.('(max-width: 768px)').matches) whenIdle(() => (pictures.value = ready.value))
-})
-const pictureOf = computed(() => {
-  const out = new Map<string, CosmeticItem>()
-  if (!pictures.value) return out
-  for (const g of listGroups.value) {
-    if (g.folds) continue
-    for (const c of g.list) {
-      const it = NO_PICTURE.has(c.id) ? undefined : provider.value.items(c.id).find((x) => x.render === '3d' && !x.thumb)
-      if (it) out.set(c.id, it)
-    }
-  }
-  return out
 })
 const worn = computed(() => (ready.value ? useOutfit(provider.value).worn.value : []))
 const wornModel = computed(() => {
@@ -469,9 +455,8 @@ async function wearAll() {
             <div ref="sideLayer" class="layer" />
             <nav v-if="ready" aria-label="Pages">
               <RouterLink v-if="hasOutfit && !needsSetup" :to="to('outfit')" class="row look" :class="{ on: isOutfit }">
-                <ItemThumb :provider="provider" :model="wornModel" icon="pi-user" first class="pic" />
+                <ItemThumb v-if="wornModel" :provider="provider" :model="wornModel" icon="" class="pic" />
                 <span class="label">Outfit<small>{{ worn.length ? `${worn.length} worn` : 'Nothing worn yet' }}</small></span>
-                <i class="pi pi-chevron-right" />
               </RouterLink>
               <p v-for="s in failed" :key="s.id" class="wait-files">{{ s.name }} couldn't be loaded.</p>
               <p v-if="needsSetup" class="wait-files">Categories and collections show up here once your files are connected.</p>
@@ -481,7 +466,6 @@ async function wearAll() {
                   <h2 v-else-if="g.label" class="heading">{{ g.label }}</h2>
                   <template v-if="!g.folds || resShown(g.list)">
                     <RouterLink v-for="c in g.list" :key="c.id" :to="to(c.id)" class="row" :class="{ on: c.id === category }" :data-cat="c.id">
-                      <ItemThumb :provider="provider" :item="pictureOf.get(c.id)" :icon="c.icon" class="pic" />
                       <span class="label">{{ c.label }}</span>
                       <span class="num">{{ c.count.toLocaleString() }}</span>
                     </RouterLink>
@@ -489,12 +473,11 @@ async function wearAll() {
                 </template>
                 <h2 class="heading">Collections</h2>
                 <RouterLink v-for="c in collections.all()" :key="c.id" :to="to(COLLECTION_PREFIX + c.id)" class="row" :class="{ on: category === COLLECTION_PREFIX + c.id }">
-                  <span class="pic"><i class="pi pi-bookmark" /></span>
                   <span class="label">{{ c.name }}</span>
                   <span class="num">{{ knownCount(c.items).toLocaleString() }}</span>
                 </RouterLink>
-                <button type="button" class="row new" @click="newCollection"><span class="pic"><i class="pi pi-plus" /></span><span class="label">New collection</span></button>
-                <button v-if="provider.setup?.disconnect" type="button" class="row new" title="Forget your files (and any copy kept in this browser)" @click="disconnect"><span class="pic"><i class="pi pi-sign-out" /></span><span class="label">Disconnect files</span></button>
+                <button type="button" class="row new" @click="newCollection"><span class="label">New collection</span></button>
+                <button v-if="provider.setup?.disconnect" type="button" class="row new" title="Forget your files (and any copy kept in this browser)" @click="disconnect"><span class="label">Disconnect files</span></button>
               </template>
             </nav>
             <div v-else-if="!error" class="menu-wait" aria-hidden="true"><i v-for="i in 14" :key="i" /></div>
@@ -572,17 +555,15 @@ async function wearAll() {
 .inner { position: relative; }
 .layer { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
 nav { display: flex; flex-direction: column; gap: 1px; }
-.row { display: flex; align-items: center; gap: 0.6rem; width: 100%; min-height: 2.2rem; padding: 0 0.7rem 0 0.5rem; border: 0; border-radius: 10px; background: none; color: var(--av-soft); font: inherit; font-size: 0.9rem; text-align: left; text-decoration: none; cursor: pointer; }
+.row { display: flex; align-items: center; gap: 0.6rem; width: 100%; min-height: 2.2rem; padding: 0 0.7rem; border: 0; border-radius: 10px; background: none; color: var(--av-soft); font: inherit; font-size: 0.9rem; text-align: left; text-decoration: none; cursor: pointer; }
 .row:hover { background: var(--av-card); }
 .row.on { background: var(--av-hover); color: var(--av-text); }
 .row:focus-visible, .heading:focus-visible { outline: 2px solid var(--p-primary-color); outline-offset: -2px; }
-.pic { width: 1.9rem; height: 1.9rem; display: grid; place-items: center; flex: none; color: var(--av-mute); }
 .label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .num { font-size: 0.8rem; color: var(--av-mute); font-variant-numeric: tabular-nums; }
 .look { min-height: 3.9rem; margin-bottom: 0.3rem; color: var(--av-text); font-weight: 500; }
 .look .pic { width: 2.6rem; height: 3.5rem; }
 .look small { display: block; font-size: 0.8rem; font-weight: 450; color: var(--av-mute); }
-.look > .pi { font-size: 0.75rem; }
 .heading { display: flex; align-items: center; gap: 0.5rem; width: 100%; margin: 0.8rem 0 0.2rem; padding: 0.2rem 0.6rem; border: 0; border-radius: 8px; background: none; color: var(--av-mute); font: inherit; font-size: 0.8rem; font-weight: 450; text-align: left; }
 button.heading { cursor: pointer; }
 .heading .pi { font-size: 0.65rem; }
