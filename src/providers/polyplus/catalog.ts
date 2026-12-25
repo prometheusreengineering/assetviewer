@@ -88,8 +88,8 @@ export function buildPolyCatalog(api: { cosmetics?: ApiCosmetic[] }): SimpleCata
       name: c.name,
       category: KNOWN.has(c.type) ? c.type : 'other',
       render: '3d',
-      // Every variant has a cover picture, much lighter than a bundle per card.
-      thumb: variants[0]!.cover ? 'image' : undefined,
+      // An emote's card shows its cover (a live one would need a player on each card).
+      thumb: c.type === 'emote' && variants[0]!.cover ? 'image' : undefined,
       fields: { variants: variants.length, variantNames: variants.map((v) => v.name).join(', ') },
     }
     entries.push({ item, type: c.type, variants, wearable: c.type !== 'emote' })

@@ -1,6 +1,7 @@
 // Badlion's OBJ and MD5 models, assembled and placed on the player.
 import { Box3, Group, Mesh, Quaternion, Vector3, type BufferAttribute, type MeshLambertMaterial, type Object3D } from 'three'
 import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js'
+import { maskOf } from '../../three/alphaMask'
 import { decodeFrames, mimeOf } from '../../three/animatedImage'
 import { anchorAll, type Part } from '../../three/bedrock'
 import { disposeObject, fitObject } from '../../three/fit'
@@ -72,6 +73,31 @@ function shapeOf(path: string, text: string, def: ModelDef): (material: MeshLamb
     })
     return { object }
   }
+}
+
+/**
+ * A light blade whose sides are left empty in the texture, for the client to draw. Only the cap at its end has the
+ * colour, so the sides take that.
+ */
+export function fillBeam(object: Object3D) {
+  object.traverse((o) => {
+    if (!(o instanceof Mesh)) return
+    const { position: pos, uv } = o.geometry.attributes as { position: BufferAttribute; uv?: BufferAttribute }
+    const mask = maskOf((o.material as MeshLambertMaterial).map?.image as ImageBitmap | undefined)
+    if (!uv || !mask || o.geometry.index) return
+    const wrap = (x: number, n: number) => Math.min(n - 1, Math.floor((x - Math.floor(x)) * n))
+    const faces = Array.from({ length: Math.floor(pos.count / 3) }, (_, f) => {
+      const mean = (get: (i: number) => number) => (get(f * 3) + get(f * 3 + 1) + get(f * 3 + 2)) / 3
+      const [u, v] = [mean((i) => uv.getX(i)), mean((i) => uv.getY(i))]
+      return { f, u, v, at: new Vector3(mean((i) => pos.getX(i)), mean((i) => pos.getY(i)), mean((i) => pos.getZ(i))), empty: mask.alpha[wrap(v, mask.h) * mask.w + wrap(u, mask.w)]! < 5 }
+    })
+    const drawn = faces.filter((x) => !x.empty)
+    if (!drawn.length || drawn.length === faces.length) return
+    // The hilt is most of what is drawn; the cap is what is furthest from it.
+    const hilt = drawn.reduce((sum, x) => sum.add(x.at), new Vector3()).divideScalar(drawn.length)
+    const cap = drawn.reduce((a, b) => (b.at.distanceTo(hilt) > a.at.distanceTo(hilt) ? b : a))
+    for (const x of faces) if (x.empty) for (let k = 0; k < 3; k++) uv.setXY(x.f * 3 + k, cap.u, cap.v)
+  })
 }
 
 export interface Place {
@@ -179,6 +205,7 @@ async function meshModel(e: BadlionEntry, read: ReadFile, raw: boolean): Promise
     const inner = new Group()
     parts.forEach((p, i) => {
       const shape = makers[i]!(surfaces.get(p.texture)!.material)
+      if (e.raw.itemData?.beam && e.raw.itemData.beamColor?.alpha) fillBeam(shape.object)
       shapes.push(shape)
       // The scale of a part counts against the main one's.
       const k = p.def.scale && parts[0]!.def.scale ? Math.abs(p.def.scale / parts[0]!.def.scale) : 1

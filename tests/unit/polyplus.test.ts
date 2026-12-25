@@ -69,6 +69,9 @@ describe('PolyPlus catalog', () => {
     expect(hat.variants.map((x) => x.name)).toEqual(['Blue', 'Red', 'Red (2)'])
     expect(hat.variants[0]!.slim!.url).toBe(`${CDN}hat-slim.zip?h=${'f'.repeat(64)}`)
   })
+  it('shows live models on the cards, and covers for emotes', () => {
+    for (const i of pp.items('everything')) expect(i.thumb, i.name).toBe(i.category === 'emote' ? 'image' : undefined)
+  })
   it('puts unknown types under Other', () => {
     expect(item('5').category).toBe('other')
     expect(pp.categories().map((c) => c.id)).toEqual(['everything', 'hat', 'cape', 'wings', 'boots', 'emote', 'other', 'outfit'])

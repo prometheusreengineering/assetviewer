@@ -126,7 +126,8 @@ describe('provider', () => {
       'shield-1': 'model', 'boots-1': 'model', 'back-1': 'model', 'pet-1': 'model', 'spray-1': 'image', 'aura-1': 'data', 'new_kind-1': 'data',
     })
     expect(item('new_kind-1')).toMatchObject({ category: 'unknown', name: 'New kind 1' })
-    expect(item('sword-1').thumb).toBe('image')
+    // cards show the live model, also where the client has a picture of it
+    expect(item('sword-1').thumb).toBeUndefined()
     expect(badlionState.value).toEqual({ connected: true })
     expect(store.size).toBe(0)
   })

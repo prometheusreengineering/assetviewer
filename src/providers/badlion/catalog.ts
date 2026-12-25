@@ -43,8 +43,8 @@ export interface RawCosmetic {
   sizingData?: Sizing
   allowChroma?: boolean
   transparent?: boolean
-  /** `beam`: a light blade, see-through in its texture. */
-  itemData?: { beam?: boolean }
+  /** `beam`: a light blade, see-through in its texture; with a `beamColor` the client draws the light itself. */
+  itemData?: { beam?: boolean; beamColor?: { alpha?: number } }
 }
 export type RawRegistry = Record<string, RawCosmetic[]>
 export type RawModels = Record<string, Record<string, ModelDef>>
@@ -177,7 +177,6 @@ export function buildBadlionCatalog(registry: RawRegistry, models: RawModels, fi
       const { item } = entry
       item.render = entry.kind === 'model' || entry.kind === 'cape' || entry.kind === 'dragon' ? '3d' : entry.kind === 'image' ? 'image' : 'file'
       entry.wearable = item.render === '3d'
-      if (item.render === '3d' && entry.gui) item.thumb = 'image'
       const fields: Record<string, FieldValue> = { id, animatedTexture: (c.animationData?.frames ?? 1) > 1, chroma: !!c.allowChroma }
       if (c.modelName) fields.model = c.modelName
       if (type === 'CAPE') fields.elytra = entry.textures.length > 1
