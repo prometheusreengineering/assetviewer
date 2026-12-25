@@ -1,7 +1,6 @@
-import { Box3, Group, Mesh, Quaternion, Vector3, type MeshLambertMaterial, type Object3D } from 'three'
-import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js'
+import { Box3, BufferAttribute, BufferGeometry, Group, Mesh, Quaternion, Vector3, type Object3D } from 'three'
 import { fileUrl, getFileBuffer, getFileJson, getFileText } from '../../cdn'
-import { decodeImage } from '../../three/animatedImage'
+import { decodeImage, parseObj } from '../../three/animatedImage'
 import type { AnimFile } from '../../three/animation/bedrockAnim'
 import { parseFunctions, type FnLib } from '../../three/animation/molang'
 import { fitObject } from '../../three/fit'
@@ -369,11 +368,20 @@ async function loadObj(entry: LunarEntry, raw = false): Promise<LoadedModel> {
     getFileBuffer(hashOf(entry.path)),
     mcmetaFor(entry.path),
   ])
-  const bitmap = await flippedBitmap(texBuf)
+  const [bitmap, parts] = await Promise.all([flippedBitmap(texBuf), parseObj(objBuf)])
   const tex = createTexture(bitmap)
   const frames = Math.max(1, Math.round(bitmap.height / bitmap.width))
   const material = createMaterial(tex)
-  const parsedObj = new OBJLoader().parse(new TextDecoder().decode(objBuf))
+  const parsedObj = new Group()
+  for (const { name, position, normal, uv } of parts) {
+    const geometry = new BufferGeometry()
+    geometry.setAttribute('position', new BufferAttribute(position, 3))
+    geometry.setAttribute('normal', new BufferAttribute(normal, 3))
+    if (uv) geometry.setAttribute('uv', new BufferAttribute(uv, 2))
+    const mesh = new Mesh(geometry, material)
+    mesh.name = name
+    parsedObj.add(mesh)
+  }
   // Three conventions exist. Older models are y-down (Java, rendered with scale -1,-1,1) around the head
   // or the neck; later ones are y-down in player space (feet at 0, so the head is near y = -1.75); the
   // newest are y-up in player space. Tell them apart by the vertical center.
@@ -392,9 +400,6 @@ async function loadObj(entry: LunarEntry, raw = false): Promise<LoadedModel> {
   obj.userData.objSpace = space
   obj.userData.objBody = body
   obj.userData.objFolder = folder
-  obj.traverse((o) => {
-    if ('material' in o) (o as unknown as { material: MeshLambertMaterial }).material = material
-  })
   const files: DownloadFile[] = [
     { name: baseName(objPath), data: new Uint8Array(objBuf) },
     { name: baseName(entry.path), data: new Uint8Array(texBuf) },
