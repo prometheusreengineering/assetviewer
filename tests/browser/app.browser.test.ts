@@ -31,7 +31,7 @@ describe('app in the browser', () => {
   it('loads the cloak category from the live CDN', async () => {
     await expect.poll(() => $$('.card').length, { timeout: 60_000 }).toBeGreaterThan(10)
     expect(document.title).toBe('Cloaks · Lunar Client · Asset Viewer')
-    expect($('.foot')!.textContent).toMatch(/[\d,]+ items/)
+    expect($('.toolbar .count')!.textContent).toMatch(/[\d,]+ items/)
     // the shared WebGL canvas sits over the grid
     expect($('.grid-wrap canvas')).toBeTruthy()
   })
@@ -67,9 +67,8 @@ describe('app in the browser', () => {
   })
 
   it('navigates to the home page from the sidebar', async () => {
-    const home = $$('.side nav .row').find((e) => e.textContent!.trim() === 'Home')!
-    home.click()
-    await expect.poll(() => $('.home h1')?.textContent).toBe('Asset Viewer')
-    await expect.poll(() => location.hash).toBe('#/lunar/home')
+    $('.home-link')!.click()
+    await expect.poll(() => $('.home h1')?.textContent).toContain('cosmetics')
+    await expect.poll(() => location.hash).toBe('#/')
   })
 })

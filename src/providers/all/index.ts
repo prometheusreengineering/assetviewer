@@ -2,14 +2,13 @@ import { shallowRef } from 'vue'
 import type { Morph } from '../lunar/emotes'
 import { loadProvider } from '../index'
 import { mergeFields } from '../../filtering'
-import { describe, PROVIDERS } from '../meta'
+import { ALL, describe, PROVIDERS } from '../meta'
 import type { CategoryDef, CosmeticItem, CosmeticProvider, FieldDef, ProviderSource } from '../types'
 
 // Every provider's items in one catalog. Categories with the same name are one, and each item is still loaded by the
 // provider it came from. Ids are `<provider>:<id>`, since two providers may use the same one.
 export const EVERYTHING = 'everything'
 export const OUTFIT = 'outfit'
-export const ALL = 'all'
 
 interface Origin {
   provider: CosmeticProvider

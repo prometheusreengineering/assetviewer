@@ -12,13 +12,11 @@ import FilterBar from '../components/FilterBar.vue'
 import SelectButton from 'primevue/selectbutton'
 import ToggleSwitch from 'primevue/toggleswitch'
 import { autoRotate } from '../viewPrefs'
-import HomeView from '../components/HomeView.vue'
 import ProviderSwitch from '../components/ProviderSwitch.vue'
 import SideControls from '../components/SideControls.vue'
 import ExportButton from '../components/ExportButton.vue'
 import ItemThumb from '../components/ItemThumb.vue'
 import SelectionTray from '../components/SelectionTray.vue'
-import SiteInfo from '../components/SiteInfo.vue'
 import { provideMinis } from '../minis'
 import { useOutfit } from '../outfit'
 import { skinName } from '../skin'
@@ -26,7 +24,6 @@ import { applyView, decodeRules, decodeSorts, encodeRules, encodeSorts, mergeFie
 import { lazy, saveData, whenIdle } from '../lazy'
 import { needProvider, providers } from '../providers'
 import { PROVIDERS } from '../providers/meta'
-import { stats } from '../stats'
 import { COLLECTION_PREFIX, FAV, useCollections } from '../collections'
 import { askConfirm, askText, notify } from '../dialogs'
 import { clearSelection, MAX_COMPARE, selection, setSelection, toggleSelected } from '../selection'
@@ -52,11 +49,8 @@ const needsSetup = ref(false)
 async function load(stale: () => boolean) {
   ready.value = false
   error.value = ''
-  // Until this provider has loaded, the footer mustn't keep showing the previous one's numbers.
-  stats.value = undefined
   if (!provider.value.available) return
-  if (props.category === 'all-files') router.replace(`/${props.provider}/everything`)
-  if (!props.category) router.replace(`/${props.provider}/home`)
+  if (!props.category || props.category === 'all-files') router.replace(`/${props.provider}/everything`)
   try {
     const p = await needProvider(props.provider)
     await p.load()
@@ -65,8 +59,6 @@ async function load(stale: () => boolean) {
     categories.value = provider.value.categories()
     // The files behind it may be other ones now.
     useOutfit(provider.value).reload()
-    const st = provider.value.stats?.()
-    stats.value = st && !needsSetup.value ? { name: provider.value.name, ...st } : undefined
     ready.value = true
   } catch (e) {
     if (!stale()) error.value = String(e)
@@ -84,11 +76,8 @@ watch(
 
 const plural = (n: number, word: string) => `${n.toLocaleString()} ${word}${n === 1 ? '' : 's'}`
 const isOutfit = computed(() => props.category === 'outfit')
-// Pages that are not an item grid.
-const isHome = computed(() => props.category === 'home')
-const isTool = computed(() => isOutfit.value || isHome.value)
 // An item page needs the grid's code: asked for along with the data, not after it.
-watch(isTool, (tool) => void (tool || loadGrid().catch(() => {})), { immediate: true })
+watch(isOutfit, (tool) => void (tool || loadGrid().catch(() => {})), { immediate: true })
 watch(
   ready,
   (r) =>
@@ -103,7 +92,7 @@ const collection = computed(() => (props.category?.startsWith(COLLECTION_PREFIX)
 // Tab title: the page you're on, then the app.
 watchEffect(() => {
   const c = props.category
-  const label = c === 'home' || !c ? '' : c === 'outfit' ? 'Outfit' : collection.value?.name ?? categories.value.find((x) => x.id === c)?.label ?? ''
+  const label = !c ? '' : c === 'outfit' ? 'Outfit' : collection.value?.name ?? categories.value.find((x) => x.id === c)?.label ?? ''
   const name = provider.value.name
   document.title = label ? `${label} · ${name} · Asset Viewer` : provider.value.available ? `Asset Viewer – ${name} cosmetics viewer` : `${name} · Asset Viewer`
   // Rendering crawlers read the description per page too.
@@ -181,7 +170,7 @@ watch(
 )
 // Keep the view in the URL so it can be shared (the outfit page manages its own query).
 function writeUrl() {
-  if (isTool.value || !props.category) return
+  if (isOutfit.value || !props.category) return
   const next = { ...route.query, q: search.value || undefined, f: encodeRules(rules.value) || undefined, s: encodeSorts(sorts.value) || undefined, sv: onlySaved.value ? '1' : undefined }
   if (next.q === route.query.q && next.f === route.query.f && next.s === route.query.s && next.sv === route.query.sv) return
   router.replace({ query: next })
@@ -200,13 +189,13 @@ function setSorts(v: SortKey[]) {
 }
 
 const allItems = computed<CosmeticItem[]>(() => {
-  if (!ready.value || !props.category || isTool.value) return []
+  if (!ready.value || !props.category || isOutfit.value) return []
   if (collection.value) return collection.value.items.map((id) => provider.value.itemById?.(id)).filter((it): it is CosmeticItem => !!it)
   return provider.value.items(props.category)
 })
 // A collection mixes categories: offer the union of their fields (multi options merged).
 const fields = computed<FieldDef[]>(() => {
-  if (!ready.value || !props.category || isTool.value) return []
+  if (!ready.value || !props.category || isOutfit.value) return []
   if (!collection.value) return provider.value.fields(props.category)
   return mergeFields([...new Set(allItems.value.map((it) => it.category))].map((cat) => provider.value.fields(cat)))
 })
@@ -352,7 +341,7 @@ watch(cols, (c) => {
 // On a phone the sidebar folds behind a button (it would fill the screen) and closes once a page is picked.
 const menuOpen = ref(false)
 watch(() => [props.provider, props.category], () => (menuOpen.value = false))
-const pageLabel = computed(() => (isHome.value ? 'Home' : isOutfit.value ? 'Outfit' : collection.value?.name ?? categories.value.find((c) => c.id === props.category)?.label ?? 'Menu'))
+const pageLabel = computed(() => (isOutfit.value ? 'Outfit' : collection.value?.name ?? categories.value.find((c) => c.id === props.category)?.label ?? 'Menu'))
 // Ids the catalog doesn't know (an item that was removed, a foreign import) are kept but not counted: they never show.
 const knownCount = (ids: string[]) => ids.filter((id) => provider.value.itemById?.(id)).length
 
@@ -376,6 +365,11 @@ function pointAt(e: Event) {
 }
 
 // ---- the sidebar ----
+/** Files of the viewer's own can be let go of again. */
+async function disconnect() {
+  await provider.value.setup?.disconnect?.()
+  reloadKey.value++
+}
 const listGroups = computed(() => {
   const groups = new Map<string, CategoryDef[]>()
   for (const c of categories.value) {
@@ -460,7 +454,10 @@ async function wearAll() {
 <template>
   <div class="layout">
     <aside class="side">
-      <ProviderSwitch :provider="provider.id" class="side-switch" />
+      <div class="side-top">
+        <RouterLink to="/" class="btn square home-link" title="Home" aria-label="Home"><i class="pi pi-home" /></RouterLink>
+        <ProviderSwitch :provider="provider.id" class="side-switch" />
+      </div>
       <button type="button" class="menu-toggle btn" :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">
         <i class="pi pi-bars" /><span class="menu-label">{{ pageLabel }}</span><i class="pi pi-chevron-down chev" />
       </button>
@@ -474,7 +471,6 @@ async function wearAll() {
                 <span class="label">Outfit<small>{{ worn.length ? `${worn.length} worn` : 'Nothing worn yet' }}</small></span>
                 <i class="pi pi-chevron-right" />
               </RouterLink>
-              <RouterLink :to="to('home')" class="row" :class="{ on: isHome }"><span class="pic"><i class="pi pi-home" /></span><span class="label">Home</span></RouterLink>
               <p v-for="s in failed" :key="s.id" class="wait-files">{{ s.name }} couldn't be loaded.</p>
               <p v-if="needsSetup" class="wait-files">Categories and collections show up here once your files are connected.</p>
               <template v-else>
@@ -496,22 +492,21 @@ async function wearAll() {
                   <span class="num">{{ knownCount(c.items).toLocaleString() }}</span>
                 </RouterLink>
                 <button type="button" class="row new" @click="newCollection"><span class="pic"><i class="pi pi-plus" /></span><span class="label">New collection</span></button>
+                <button v-if="provider.setup?.disconnect" type="button" class="row new" title="Forget your files (and any copy kept in this browser)" @click="disconnect"><span class="pic"><i class="pi pi-sign-out" /></span><span class="label">Disconnect files</span></button>
               </template>
             </nav>
             <div v-else-if="!error" class="menu-wait" aria-hidden="true"><i v-for="i in 14" :key="i" /></div>
           </div>
         </div>
         <SideControls />
-        <SiteInfo :provider="provider.id" />
       </div>
     </aside>
-    <section class="main" :class="{ items: !isTool && !needsSetup && !error }">
+    <section class="main" :class="{ items: !isOutfit && !needsSetup && !error }">
       <Message v-if="error" severity="error" class="m">{{ error }}</Message>
       <div v-else-if="!ready && (local || isOutfit)" class="center"><ProgressSpinner /></div>
       <LocalSetup v-else-if="needsSetup && provider.setup" :key="provider.id" :setup="provider.setup" :name="provider.name" @connected="reloadKey++" />
       <template v-else>
-        <HomeView v-if="isHome" :provider="provider" @disconnected="reloadKey++" />
-        <OutfitBuilder v-else-if="isOutfit" :provider="provider" />
+        <OutfitBuilder v-if="isOutfit" :provider="provider" />
         <template v-else>
           <header class="toolbar">
             <FilterBar v-model:search="search" v-model:rules="rules" :sorts="sorts" :fields="fields" :matching="passes?.size" :measuring="measuring" @update:sorts="setSorts">
@@ -565,6 +560,9 @@ async function wearAll() {
 <style scoped>
 .layout { display: flex; flex: 1; min-height: 0; }
 .side { width: 244px; flex: none; display: flex; flex-direction: column; gap: 0.6rem; padding: 0.75rem; border-right: 1px solid var(--av-border); }
+.side-top { display: flex; gap: 0.4rem; }
+.side-switch { flex: 1; min-width: 0; }
+.home-link { width: 3rem; height: 3rem; border-radius: 12px; }
 /* Only a wrapper for the phone layout; on a desktop its children are the sidebar's own rows. */
 .side-body { display: contents; }
 .menu-toggle { display: none; }
@@ -608,7 +606,7 @@ section.main { position: relative; flex: 1; min-width: 0; min-height: 0; display
 @media (max-width: 768px) {
   .layout { flex-direction: column; }
   .side { width: 100%; flex-direction: row; flex-wrap: wrap; align-items: stretch; gap: 0.5rem; padding: 0.5rem; border-right: 0; border-bottom: 1px solid var(--av-border); }
-  .side-switch { flex: 1 1 8rem; min-width: 0; }
+  .side-top { flex: 1 1 11rem; min-width: 0; }
   .menu-toggle { flex: 1 1 8rem; min-width: 0; display: flex; height: 3rem; }
   .menu-label { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; }
   .side-body { display: none; flex-basis: 100%; }

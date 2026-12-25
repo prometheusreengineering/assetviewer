@@ -401,7 +401,7 @@ describe('dialogs', () => {
   })
 })
 
-describe('download / stats / router', () => {
+describe('download / router', () => {
   it('download clicks a temporary link and revokes it later', async () => {
     vi.useFakeTimers()
     const create = vi.fn(() => 'blob:x')
@@ -421,20 +421,16 @@ describe('download / stats / router', () => {
     expect(revoke).toHaveBeenCalledWith('blob:x')
     vi.useRealTimers()
   })
-  it('stats starts empty', async () => {
-    const { stats } = await fresh<typeof import('../../src/stats')>('../../src/stats')
-    expect(stats.value).toBeUndefined()
-  })
-  it('router: / redirects to lunar; provider and category params', async () => {
+  it('router: / is the home page; provider and category params', async () => {
     const { router } = await fresh<typeof import('../../src/router')>('../../src/router')
     await router.push('/')
-    expect(router.currentRoute.value.fullPath).toBe('/lunar')
+    expect(router.currentRoute.value.fullPath).toBe('/')
     await router.push('/lunar/cloak?q=x')
     expect(router.currentRoute.value.params).toEqual({ provider: 'lunar', category: 'cloak' })
     await router.push('/essential')
     expect(router.currentRoute.value.params.provider).toBe('essential')
-    // Anything else goes to the first provider rather than rendering an empty page.
+    // Anything else goes home rather than rendering an empty page.
     await router.push('/other/x')
-    expect(router.currentRoute.value.params.provider).toBe('lunar')
+    expect(router.currentRoute.value.path).toBe('/')
   })
 })

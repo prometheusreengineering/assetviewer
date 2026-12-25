@@ -35,8 +35,16 @@ describe('Essential setup', () => {
     expect(router.currentRoute.value.path).toBe('/essential/hat')
     await settle(20)
     expect($$('.card .name').map((e) => e.textContent)).toEqual(['Test Hat'])
-    expect($('.foot')!.textContent).toContain('5 items · 22 files')
-    expect($('.foot')!.textContent).not.toContain('index')
+  })
+
+  it('Disconnect files, in the sidebar, goes back to the setup', async () => {
+    await connect({ dumps: memorySource(fx.dumps), cache: memorySource(fx.cache) })
+    await mountApp(App, { path: '/essential/hat' })
+    await loaded()
+    byText('Disconnect files', 'button')!.click()
+    await settle(30)
+    expect($('.setup')).not.toBeNull()
+    expect(byText('Disconnect files', 'button')).toBeUndefined()
   })
 
   it('the two folder fields connect the dumps and the cache (Chrome refuses AppData in its folder picker)', async () => {

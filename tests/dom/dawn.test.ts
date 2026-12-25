@@ -1,7 +1,6 @@
 // The whole app on the Dawn fixture CDN (the real Dawn provider).
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../../src/App.vue'
-import { stats } from '../../src/stats'
 import { installBitmapStubs } from '../helpers/bitmaps'
 import { installDawnCdn } from '../helpers/cdnMock'
 import { $, $$, loaded, mountApp, press, settle } from '../helpers/mount'
@@ -32,12 +31,10 @@ const open = async (path: string) => {
 const menu = () => $$('.side nav .row').map((e) => `${e.querySelector('.label')!.firstChild!.textContent}${e.querySelector('.num') ? ` (${e.querySelector('.num')!.textContent})` : ''}`)
 
 describe('Dawn in the app', () => {
-  it('/dawn goes home with Dawn credits; the sidebar lists the Dawn categories', async () => {
+  it('/dawn opens All; the sidebar lists the Dawn categories', async () => {
     const { router } = await open('/dawn')
-    expect(router.currentRoute.value.path).toBe('/dawn/home')
-    expect($('.home .lead')!.textContent).toContain('Dawn Client cosmetics')
-    expect($('.home')!.textContent).toContain('assets.dawn.gg')
-    expect(menu().slice(0, 5)).toEqual(['Outfit', 'Home', 'All (17)', 'Hats (3)', 'Wings (1)'])
+    expect(router.currentRoute.value.path).toBe('/dawn/everything')
+    expect(menu().slice(0, 4)).toEqual(['Outfit', 'All (17)', 'Hats (3)', 'Wings (1)'])
     expect(menu()).toContain('Armor trims (1)')
     // resources stay folded until asked for
     expect(menu()).not.toContain('Language files (1)')
@@ -45,14 +42,7 @@ describe('Dawn in the app', () => {
     await settle()
     expect(menu()).toContain('Language files (1)')
     expect(menu()).toContain('Emotes (2)')
-    expect(document.title).toBe('Asset Viewer – Dawn Client cosmetics viewer')
-  })
-
-  it('footer names Dawn and its index hash', async () => {
-    await open('/dawn/home')
-    expect(stats.value).toMatchObject({ name: 'Dawn Client', items: 17, files: DAWN_FILES.length })
-    expect($('.foot')!.textContent).toContain('Not affiliated with Dawn Client. Assets come from assets.dawn.gg.')
-    expect($$('.foot code')).toHaveLength(1)
+    expect(document.title).toBe('All · Dawn Client · Asset Viewer')
   })
 
   it('a category grid shows its cards', async () => {
