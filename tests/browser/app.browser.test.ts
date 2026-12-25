@@ -68,7 +68,7 @@ describe('app in the browser', () => {
 
   it('navigates to the home page from the sidebar', async () => {
     $('.home-link')!.click()
-    await expect.poll(() => $('.home h1')?.textContent).toContain('cosmetics')
+    await expect.poll(() => $('.home h1')?.textContent).toContain('cosmetic')
     await expect.poll(() => location.pathname).toBe('/')
   })
 })

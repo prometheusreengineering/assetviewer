@@ -85,10 +85,22 @@ describe('app shell', () => {
     await settle(20)
     expect(router.currentRoute.value.path).toBe('/')
     expect($('.side')).toBeNull()
-    expect($$('.home .cell strong').map((e) => e.textContent)).toEqual(['Lunar Client', 'Dawn Client', 'Essential', 'PolyPlus', 'Laby Client', 'Badlion Client'])
-    press($$('.home .cell')[0])
+    expect($$('.home .client').map((e) => e.textContent)).toEqual(['Lunar Client', 'Dawn Client', 'Essential', 'PolyPlus', 'Laby Client', 'Badlion Client'])
+    press($$('.home .client')[0])
     await loaded()
     expect(router.currentRoute.value.path).toBe('/lunar/everything')
+  })
+
+  it('a search on the home page opens every client with it', async () => {
+    const { router } = await open('/')
+    const input = $<HTMLInputElement>('.home .field input')!
+    input.value = 'zzz'
+    input.dispatchEvent(new Event('input'))
+    $('.home .field')!.dispatchEvent(new Event('submit', { cancelable: true }))
+    await loaded()
+    expect(router.currentRoute.value.fullPath).toBe('/all/everything?q=zzz')
+    expect($<HTMLInputElement>('input[placeholder="Search"]')?.value).toBe('zzz')
+    expect(cards().length).toBe(0)
   })
 
   it('a category with models and pictures has a page for each, in its own section', async () => {
