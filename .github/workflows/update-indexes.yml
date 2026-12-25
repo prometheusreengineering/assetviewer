@@ -31,7 +31,7 @@ jobs:
   update:
     if: github.repository == 'prometheusreengineering/assetviewer'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
         with:
@@ -78,6 +78,18 @@ jobs:
         run: npm run build
         env:
           PRIMEUI_LICENSE: ${{ secrets.PRIMEUI_LICENSE }}
+      # Texts, pictures and sitemaps for search engines and links. Pictures the live site has aren't drawn again.
+      # --if-present: the latest release can be from before there was such a step.
+      - name: Pages and pictures
+        if: steps.indexes.outputs.commit
+        run: npm run seo --if-present
+        env:
+          CARDS_MINUTES: '40'
+      # Search engines being told is nice to have: neither step may stop a deploy.
+      - name: Which pages are new
+        if: steps.indexes.outputs.commit
+        continue-on-error: true
+        run: node scripts/indexnow.mjs find "$RUNNER_TEMP/new-pages.json"
       - name: Deploy
         if: steps.indexes.outputs.commit
         uses: cloudflare/wrangler-action@v4
@@ -86,6 +98,10 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           wranglerVersion: '4'
           command: deploy
+      - name: Tell search engines
+        if: steps.indexes.outputs.commit
+        continue-on-error: true
+        run: node scripts/indexnow.mjs send "$RUNNER_TEMP/new-pages.json"
       # Pushed with the workflow's own token, so it starts no CI run: the daily one tests it.
       - name: Commit to main
         if: steps.indexes.outputs.commit

@@ -182,7 +182,7 @@ jobs:
       always() && github.event_name == 'push' && github.ref != 'refs/heads/main' &&
       (needs.test.result == 'success' || needs.check.outputs.hit == 'true')
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 60
     # A newer push to the same branch replaces an upload still in progress.
     concurrency:
       group: preview-${{ github.ref }}
@@ -213,6 +213,13 @@ jobs:
           a=$(printf '%s' "$BRANCH" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+//' | cut -c1-40 | sed -E 's/-+$//')
           case "$a" in [a-z]*) ;; *) a="b-$a" ;; esac
           echo "alias=$a" >> "$GITHUB_OUTPUT"
+      # Texts, pictures and sitemaps for search engines and links. Pictures that the live site or the branch's last
+      # preview has aren't drawn again.
+      - run: npx playwright install --with-deps chromium
+      - name: Pages and pictures
+        run: npm run seo
+        env:
+          CARDS_FROM: https://assetviewer.prometheusreengineer.ing https://${{ steps.alias.outputs.alias }}-assetviewer.owner-670.workers.dev
       - uses: cloudflare/wrangler-action@v4
         id: upload
         with:
