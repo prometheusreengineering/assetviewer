@@ -6,6 +6,7 @@ import { lunarProvider } from '../../src/providers/lunar'
 import { clearSelection } from '../../src/selection'
 import { useCollections } from '../../src/collections'
 import { dialog } from '../../src/dialogs'
+import { useOutfit } from '../../src/outfit'
 import { stats } from '../../src/stats'
 import { installBitmapStubs } from '../helpers/bitmaps'
 import { installCdn } from '../helpers/cdnMock'
@@ -39,23 +40,36 @@ const open = async (path: string) => {
   await loaded()
   return m
 }
-const menu = () => $$('.side .p-menu-item-label').map((e) => e.textContent!.trim())
-const menuItem = (label: string) => $$('.side .p-menu-item-content').find((e) => e.textContent!.trim().startsWith(label))!
+const menu = () => $$('.side nav .row').map((e) => `${e.querySelector('.label')!.firstChild!.textContent}${e.querySelector('.num') ? ` (${e.querySelector('.num')!.textContent})` : ''}`)
+const menuItem = (label: string) => $$('.side nav .row').find((e) => e.querySelector('.label')!.textContent!.startsWith(label))!
+const manage = async (action: string) => {
+  press(byText('Manage', '.toolbar button'))
+  await settle(10)
+  const item = byText(action, '.p-menu-item-content')
+  if (!item) return false
+  press(item)
+  await settle()
+  return true
+}
 const count = () => $('.toolbar .count')!.textContent
 const cards = () => $$('.card .name').map((e) => e.textContent)
 const useLunarId = (name: string | null) => lunarProvider.items('hat').find((it) => it.name === name)!.id
 
 describe('app shell', () => {
-  it('/lunar goes home; the sidebar lists Home, Everything, cosmetics, resources, collections, tools', async () => {
+  it('/lunar goes home; the sidebar lists the outfit, All, cosmetics, folded resources, collections', async () => {
     const { router } = await open('/lunar')
     expect(router.currentRoute.value.path).toBe('/lunar/home')
     expect($('.home h1')!.textContent).toBe('Asset Viewer')
     const m = menu()
-    expect(m.slice(0, 3)).toEqual(['Home', 'Everything (47)', 'Hats (3)'])
+    expect(m.slice(0, 4)).toEqual(['Outfit', 'Home', 'All (47)', 'Hats (3)'])
+    expect(m.some((x) => x.startsWith('Badges'))).toBe(false)
     expect(m).toContain('Favorites (0)')
     expect(m).toContain('New collection')
-    expect(m.at(-1)).toBe('Outfit builder')
-    expect($$('.side .p-menu-submenu-label').map((e) => e.textContent)).toEqual(['', 'Cosmetics (3D)', 'Resources (2D)', 'Collections', 'Tools'])
+    expect($$('.side .heading').map((e) => e.textContent)).toEqual(['Resources', 'Collections'])
+    press($('button.heading'))
+    await settle()
+    expect(menu().some((x) => x.startsWith('Badges'))).toBe(true)
+    expect(localStorage.getItem('assetviewer.resources')).toBe('1')
     expect(document.title).toBe('Asset Viewer – Lunar Client cosmetics viewer')
   })
 
@@ -64,7 +78,7 @@ describe('app shell', () => {
     expect(stats.value).toMatchObject({ name: 'Lunar Client', items: 47 })
     const foot = $('.foot')!.textContent!
     expect(foot).toContain('Not affiliated with Lunar Client')
-    expect(foot).toContain('Lunar Client: 47 items')
+    expect(foot).toContain('47 items')
     expect($$('.foot code').map((c) => c.textContent)).toEqual(LUNAR_INDEXES.map((h) => h.slice(0, 7)))
     expect($('.foot a')!.getAttribute('href')).toBe('https://github.com/prometheusreengineering/assetviewer')
   })
@@ -101,7 +115,7 @@ describe('links and failures', () => {
     await open(`/lunar/hat?f=${odd}`)
     expect(cards().length).toBe(3)
     expect($('.chips .chip')!.textContent).toContain('Hats')
-    press($('.chips .chip'))
+    press($('.chips .chip .lbl'))
     await settle(10)
     expect($('.side')).toBeTruthy()
   })
@@ -135,7 +149,7 @@ describe('links and failures', () => {
     await router.push('/lunar/col-fav')
     await settle(20)
     expect(menu()).toContain('Favorites (1)')
-    expect($('.collcount')!.textContent).toBe('1 item')
+    expect(count()).toBe('1 item')
     // the unknown id is kept, in case it comes back
     expect(c.get('fav')!.items).toContain('no-such-item')
   })
@@ -156,7 +170,7 @@ describe('category grid', () => {
     expect(count()).toBe('3 items')
     expect(cards()).toEqual(['Blue Cloak', '12', 'Unl'])
     expect(document.title).toBe('Cloaks · Lunar Client · Asset Viewer')
-    expect(menuItem('Cloaks').closest('.cat-active')).toBeTruthy()
+    expect(menuItem('Cloaks').classList.contains('on')).toBe(true)
   })
 
   it('search hides items and is mirrored to ?q=', async () => {
@@ -191,7 +205,7 @@ describe('category grid', () => {
   it('selecting cards: count, Clear, Compare (2-4) opens ?cmp=', async () => {
     const { router } = await open('/lunar/cloak')
     const ticks = () => $$('.card .pick input')
-    expect(byText('Compare', 'button')!.hasAttribute('disabled')).toBe(true)
+    expect($('.tray')).toBeNull()
     press(ticks()[0])
     await settle()
     expect($('.selcount')!.textContent).toBe('1 selected')
@@ -200,11 +214,12 @@ describe('category grid', () => {
     press(ticks()[2])
     await settle()
     expect(byText('Compare', 'button')!.hasAttribute('disabled')).toBe(false)
-    expect(byText('Export (2)', 'button')).toBeTruthy()
+    expect($$('.tray .thumb')).toHaveLength(2)
+    expect(byText('Export', '.tray button')).toBeTruthy()
     press(byText('Compare', 'button'))
     await settle(20)
     expect(router.currentRoute.value.query.cmp).toBe('3,unlisted:cosmetics/cloaks/unl.webp')
-    await vi.waitFor(() => expect($('.p-dialog-title')?.textContent).toBe('Compare 2 items'))
+    await vi.waitFor(() => expect($('.compare h1')?.textContent).toBe('Compare 2 items'))
   })
 
   it('Select all / Deselect all; changing category clears the selection', async () => {
@@ -224,6 +239,8 @@ describe('category grid', () => {
 
   it('list view is remembered and hides the zoom controls', async () => {
     await open('/lunar/cloak')
+    press(byText('View', '.toolbar button'))
+    await settle(10)
     expect($('.zoom')).toBeTruthy()
     press($$('.p-selectbutton .p-togglebutton')[1]!)
     await settle()
@@ -232,18 +249,18 @@ describe('category grid', () => {
     expect($('.zoom')).toBeNull()
   })
 
-  it('opening a card puts it in the URL and shows the modal with info', async () => {
+  it('opening a card puts it in the URL and shows the details', async () => {
     const { router } = await open('/lunar/cloak')
     press($$('.card')[0]!)
     await settle(30)
     expect(router.currentRoute.value.query.item).toBe('3')
-    await vi.waitFor(() => expect($('.p-dialog-title')?.textContent).toBe('Blue Cloak'))
+    await vi.waitFor(() => expect($('.details .title')?.textContent).toBe('Blue Cloak'))
     expect($('.info')!.textContent).toContain('Cloaks')
   })
 
-  it('a deep link opens the modal directly', async () => {
+  it('a deep link opens the details directly', async () => {
     await open('/lunar/hat?item=1')
-    await vi.waitFor(() => expect($('.p-dialog-title')?.textContent).toBe('Crown'))
+    await vi.waitFor(() => expect($('.details .title')?.textContent).toBe('Crown'))
   })
 
   it('3D cards load their models through the shared renderer once visible', async () => {
@@ -254,29 +271,56 @@ describe('category grid', () => {
   })
 })
 
-describe('Everything and collections', () => {
-  it('Everything opens right away', async () => {
+describe('All and collections', () => {
+  it('All opens right away', async () => {
     const { router } = await open('/lunar/cloak')
-    press(menuItem('Everything'))
+    press(menuItem('All'))
     await settle(20)
     expect(router.currentRoute.value.path).toBe('/lunar/everything')
     expect(count()).toBe('47 items')
     expect(dialog.value).toBeFalsy()
   })
 
-  it('a collection page shows its items with a header bar; Favorites cannot be deleted', async () => {
+  it('a collection page shows its items; Favorites cannot be deleted', async () => {
     const c = useCollections('lunar')
     c.toggle('fav', '1')
     c.toggle('fav', '3')
     await open('/lunar/col-fav')
-    expect($('.collname')!.textContent).toBe('Favorites')
-    expect($('.collcount')!.textContent).toBe('2 items')
+    expect($('.title .text')!.textContent).toBe('Favorites')
+    expect(count()).toBe('2 items')
     expect(cards()).toEqual(['Crown', 'Blue Cloak'])
-    expect(byText('Delete', '.collactions button')).toBeUndefined()
+    expect(await manage('Delete')).toBe(false)
     expect(document.title).toBe('Favorites · Lunar Client · Asset Viewer')
     // union of the fields of both categories
-    press(byText('Filter', 'button'))
+    press(byText('Filter and sort', 'button'))
     await settle(10)
+    expect($$('.by .what').map((e) => e.textContent)).toContain('Animated')
+  })
+
+  it('Only saved shows what is in a collection, and is part of the link', async () => {
+    useCollections('lunar').toggle('fav', '3')
+    const { router } = await open('/lunar/cloak')
+    press(byText('Only saved', 'button'))
+    await settle(300)
+    expect(cards()).toEqual(['Blue Cloak'])
+    expect(router.currentRoute.value.query.sv).toBe('1')
+  })
+
+  it('Wear all puts a collection on, one item for each slot', async () => {
+    const c = useCollections('lunar')
+    for (const id of ['1', '3']) c.toggle('fav', id)
+    const { router } = await open('/lunar/col-fav')
+    press(byText('Wear all', 'button'))
+    await settle(50)
+    expect(router.currentRoute.value.path).toBe('/lunar/outfit')
+    expect(JSON.parse(localStorage.getItem('assetviewer.outfit')!)).toEqual({ o: 'hat:1,cloak:3' })
+    expect($('.look small')!.textContent).toBe('2 worn')
+    press(byText('Save look', 'button'))
+    await settle()
+    dialog.value!.resolve('My look')
+    await settle(20)
+    expect(c.all().find((x) => x.name === 'My look')!.items).toEqual(['1', '3'])
+    useOutfit(lunarProvider).clear()
   })
 
   it('new collection from the sidebar; rename; delete goes back to Favorites', async () => {
@@ -287,14 +331,12 @@ describe('Everything and collections', () => {
     await settle(20)
     const mine = useCollections('lunar').all().find((x) => x.name === 'Mine')!
     expect(router.currentRoute.value.path).toBe(`/lunar/col-${mine.id}`)
-    press(byText('Rename', 'button'))
-    await settle()
+    await manage('Rename')
     expect(dialog.value!.input).toBe('Mine')
     dialog.value!.resolve('Ours')
     await settle()
-    expect($('.collname')!.textContent).toBe('Ours')
-    press(byText('Delete', '.collactions button'))
-    await settle()
+    expect($('.title .text')!.textContent).toBe('Ours')
+    await manage('Delete')
     expect(dialog.value!.danger).toBe(true)
     dialog.value!.resolve(true)
     await settle(20)
@@ -311,10 +353,10 @@ describe('Everything and collections', () => {
       clicked.push(this.download)
     })
     await open('/lunar/col-fav')
-    press(byText('Export', '.collactions button'))
+    await manage('Export as JSON')
     expect(clicked).toEqual(['favorites.json'])
     expect(JSON.parse(await blob!.text()).collections[0]).toEqual({ name: 'Favorites', items: [{ id: '1', name: 'Crown' }] })
-    const input = $<HTMLInputElement>('.collactions input[type=file]')!
+    const input = $<HTMLInputElement>('.toolbar input[type=file]')!
     const file = new File([JSON.stringify({ collections: [{ name: 'Favorites', items: ['3', '1'] }] })], 'c.json', { type: 'application/json' })
     Object.defineProperty(input, 'files', { value: [file], configurable: true })
     input.dispatchEvent(new Event('change'))
@@ -330,7 +372,7 @@ describe('Everything and collections', () => {
 
   it('the outfit builder page', async () => {
     await open('/lunar/outfit')
-    expect($$('.slot > span').map((s) => s.textContent)).toContain('Hats')
+    expect($$('.slot .cat').map((s) => s.textContent)).toContain('Hats')
     expect($('.toolbar')).toBeNull()
   })
 })

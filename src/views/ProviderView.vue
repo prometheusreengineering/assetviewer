@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import Menu from 'primevue/menu'
+import Popover from 'primevue/popover'
 import Message from 'primevue/message'
 import ProgressSpinner from 'primevue/progressspinner'
 import Slider from 'primevue/slider'
@@ -15,7 +16,13 @@ import HomeView from '../components/HomeView.vue'
 import ProviderSwitch from '../components/ProviderSwitch.vue'
 import SideControls from '../components/SideControls.vue'
 import ExportButton from '../components/ExportButton.vue'
-import { applyView, decodeRules, decodeSorts, encodeRules, encodeSorts, type Rule, type SortKey } from '../filtering'
+import ItemThumb from '../components/ItemThumb.vue'
+import SelectionTray from '../components/SelectionTray.vue'
+import SiteInfo from '../components/SiteInfo.vue'
+import { provideMinis } from '../minis'
+import { useOutfit } from '../outfit'
+import { skinName } from '../skin'
+import { applyView, decodeRules, decodeSorts, encodeRules, encodeSorts, mergeFields, type Rule, type SortKey } from '../filtering'
 import { lazy, saveData, whenIdle } from '../lazy'
 import { needProvider, providers } from '../providers'
 import { PROVIDERS } from '../providers/meta'
@@ -23,7 +30,6 @@ import { stats } from '../stats'
 import { COLLECTION_PREFIX, FAV, useCollections } from '../collections'
 import { askConfirm, askText, notify } from '../dialogs'
 import { clearSelection, MAX_COMPARE, selection, setSelection, toggleSelected } from '../selection'
-import Button from 'primevue/button'
 import type { CategoryDef, CosmeticItem, FieldDef } from '../providers/types'
 
 const LocalSetup = defineAsyncComponent(lazy(() => import('../components/LocalSetup.vue')))
@@ -57,6 +63,8 @@ async function load(stale: () => boolean) {
     if (stale()) return
     needsSetup.value = !!provider.value.setup?.needed()
     categories.value = provider.value.categories()
+    // The files behind it may be other ones now.
+    useOutfit(provider.value).reload()
     const st = provider.value.stats?.()
     stats.value = st && !needsSetup.value ? { name: provider.value.name, ...st } : undefined
     ready.value = true
@@ -95,7 +103,7 @@ const collection = computed(() => (props.category?.startsWith(COLLECTION_PREFIX)
 // Tab title: the page you're on, then the app.
 watchEffect(() => {
   const c = props.category
-  const label = c === 'home' || !c ? '' : collection.value?.name ?? categories.value.find((x) => x.id === c)?.label ?? ''
+  const label = c === 'home' || !c ? '' : c === 'outfit' ? 'Outfit' : collection.value?.name ?? categories.value.find((x) => x.id === c)?.label ?? ''
   const name = provider.value.name
   document.title = label ? `${label} · ${name} · Asset Viewer` : provider.value.available ? `Asset Viewer – ${name} cosmetics viewer` : `${name} · Asset Viewer`
   // Rendering crawlers read the description per page too.
@@ -117,6 +125,8 @@ onBeforeUnmount(() => {
   clearTimeout(searchTimer)
   clearTimeout(urlTimer)
 })
+/** Only what is in some collection (?sv=1). */
+const onlySaved = ref(false)
 // Grid of cards or a compact list; remembered across categories.
 const VIEWS = [
   { value: 'grid', icon: 'pi pi-th-large', title: 'Grid view' },
@@ -161,6 +171,7 @@ watch(
     const q = route.query
     clearTimeout(urlTimer)
     search.value = query.value = typeof q.q === 'string' ? q.q : ''
+    onlySaved.value = q.sv === '1'
     rules.value = typeof q.f === 'string' ? decodeRules(q.f) : []
     sorts.value = typeof q.s === 'string' ? decodeSorts(q.s) : loadSort()
     clearSelection()
@@ -168,16 +179,15 @@ watch(
   },
   { immediate: true },
 )
-// Keep the view in the URL so it can be shared (the outfit page manage their own query).
+// Keep the view in the URL so it can be shared (the outfit page manages its own query).
 function writeUrl() {
   if (isTool.value || !props.category) return
-  const next = { ...route.query, q: search.value || undefined, f: encodeRules(rules.value) || undefined, s: encodeSorts(sorts.value) || undefined }
-  if (next.q === route.query.q && next.f === route.query.f && next.s === route.query.s) return
+  const next = { ...route.query, q: search.value || undefined, f: encodeRules(rules.value) || undefined, s: encodeSorts(sorts.value) || undefined, sv: onlySaved.value ? '1' : undefined }
+  if (next.q === route.query.q && next.f === route.query.f && next.s === route.query.s && next.sv === route.query.sv) return
   router.replace({ query: next })
 }
-watch([rules, sorts], writeUrl, { deep: true })
 // Once per pause in typing: every change of address runs the router.
-watch(search, () => {
+watch([search, rules, sorts, onlySaved], () => {
   clearTimeout(urlTimer)
   urlTimer = setTimeout(writeUrl, URL_DELAY)
 })
@@ -198,14 +208,7 @@ const allItems = computed<CosmeticItem[]>(() => {
 const fields = computed<FieldDef[]>(() => {
   if (!ready.value || !props.category || isTool.value) return []
   if (!collection.value) return provider.value.fields(props.category)
-  const out = new Map<string, FieldDef>()
-  for (const cat of new Set(allItems.value.map((it) => it.category))) {
-    for (const f of provider.value.fields(cat)) {
-      const prev = out.get(f.key)
-      out.set(f.key, prev?.options && f.options ? { ...prev, options: [...new Set([...prev.options, ...f.options])].sort() } : prev ?? f)
-    }
-  }
-  return [...out.values()]
+  return mergeFields([...new Set(allItems.value.map((it) => it.category))].map((cat) => provider.value.fields(cat)))
 })
 
 // ---- collection actions -----------------------------------------------------
@@ -277,10 +280,11 @@ watch([needsDims, allItems], async ([need]) => {
   if (!ctl.signal.aborted) dimVersion.value++
 })
 
-// Search is the only thing that hides items. Filter and sort never remove anything.
+// Search and "Only saved" hide items. Filter and sort never remove anything.
 const items = computed(() => {
   void dimVersion.value
-  return applyView(allItems.value, query.value, [], [], fields.value)
+  const list = applyView(allItems.value, query.value, [], [], fields.value)
+  return onlySaved.value && !collection.value ? list.filter((it) => collections.value.of(it.id).length) : list
 })
 
 // ---- selection, filter and sort -------------------------------------------
@@ -330,7 +334,10 @@ const compare = () => router.replace({ query: { ...route.query, cmp: actionItems
 
 // Cards per row (zoom): fewer columns means bigger previews.
 const COLS_KEY = 'assetviewer.cols'
-const cols = ref(window.matchMedia?.('(max-width: 768px)').matches ? 2 : 6)
+// To start with, as many as make cards about this wide beside the sidebar and the details panel.
+const CARD = 180
+const beside = window.innerWidth > 1100 ? 244 + 332 : window.innerWidth > 768 ? 244 : 0
+const cols = ref(Math.min(12, Math.max(2, Math.round((window.innerWidth - beside) / CARD))))
 try {
   const saved = Number(localStorage.getItem(COLS_KEY))
   if (saved >= 2 && saved <= 12) cols.value = saved
@@ -344,7 +351,7 @@ watch(cols, (c) => {
 // On a phone the sidebar folds behind a button (it would fill the screen) and closes once a page is picked.
 const menuOpen = ref(false)
 watch(() => [props.provider, props.category], () => (menuOpen.value = false))
-const pageLabel = computed(() => (isHome.value ? 'Home' : collection.value?.name ?? categories.value.find((c) => c.id === props.category)?.label ?? 'Menu'))
+const pageLabel = computed(() => (isHome.value ? 'Home' : isOutfit.value ? 'Outfit' : collection.value?.name ?? categories.value.find((c) => c.id === props.category)?.label ?? 'Menu'))
 // Ids the catalog doesn't know (an item that was removed, a foreign import) are kept but not counted: they never show.
 const knownCount = (ids: string[]) => ids.filter((id) => provider.value.itemById?.(id)).length
 
@@ -355,7 +362,7 @@ let hoverTimer: ReturnType<typeof setTimeout> | undefined
 onBeforeUnmount(() => clearTimeout(hoverTimer))
 function pointAt(e: Event) {
   clearTimeout(hoverTimer)
-  const id = /\bto-(\S+)/.exec((e.target as Element).closest('.p-menu-item')?.className ?? '')?.[1]
+  const id = (e.target as Element).closest<HTMLElement>('[data-cat]')?.dataset.cat
   if (!id || id === props.category || local.value || fetched.has(id) || saveData()) return
   hoverTimer = setTimeout(() => {
     fetched.add(id)
@@ -367,156 +374,246 @@ function pointAt(e: Event) {
   }, 100)
 }
 
-const menuModel = computed(() => {
-  const groups = new Map<string, object[]>()
+// ---- the sidebar ----
+const listGroups = computed(() => {
+  const groups = new Map<string, CategoryDef[]>()
   for (const c of categories.value) {
+    // The outfit has a row of its own.
+    if (c.group === 'Tools') continue
     const g = c.group ?? ''
     if (!groups.has(g)) groups.set(g, [])
-    groups.get(g)!.push({
-      label: c.group === 'Tools' ? c.label : `${c.label} (${c.count})`,
-      icon: `pi ${c.icon}`,
-      class: `to-${c.id}${c.id === props.category ? ' cat-active' : ''}`,
-      command: () => void router.push(`/${props.provider}/${c.id}`),
-    })
+    groups.get(g)!.push(c)
   }
-  const model = [...groups].map(([label, items]) => ({ label, items }))
-  const home = { label: 'Home', icon: 'pi pi-home', class: props.category === 'home' ? 'cat-active' : '', command: () => void router.push(`/${props.provider}/home`) }
-  const top = model.find((g) => g.label === '')
-  if (top) top.items.unshift(home)
-  else model.unshift({ label: '', items: [home] })
-  const tools = model.findIndex((g) => g.label === 'Tools')
-  const toolsGroup = tools < 0 ? undefined : model.splice(tools, 1)[0]
-  if (provider.value.available) {
-    const lists: { label: string; icon: string; class: string; command: () => void }[] = collections.value.all().map((c) => ({
-      label: `${c.name} (${knownCount(c.items)})`,
-      icon: 'pi pi-bookmark',
-      class: props.category === COLLECTION_PREFIX + c.id ? 'cat-active' : '',
-      command: () => void router.push(`/${props.provider}/${COLLECTION_PREFIX}${c.id}`),
-    }))
-    lists.push({ label: 'New collection', icon: 'pi pi-plus', class: '', command: newCollection })
-    model.push({ label: 'Collections', items: lists })
-  }
-  if (toolsGroup) model.push(toolsGroup)
-  return model
+  // "All" and the cosmetics need no heading.
+  return [...groups].map(([label, list]) => ({ label: label.startsWith('Cosmetics') ? '' : label.replace(/ \(.*/, ''), folds: label.startsWith('Resources'), list }))
 })
+// Of all providers together, the ones that are missing.
+const failed = computed(() => (ready.value ? (provider.value.sources?.() ?? []).filter((s) => s.state === 'failed') : []))
+const hasOutfit = computed(() => ready.value && categories.value.some((c) => c.id === 'outfit'))
+// Resources are many and seldom wanted: folded until opened, or when one of them is the page.
+const RES_KEY = 'assetviewer.resources'
+const resOpen = ref(false)
+try {
+  resOpen.value = localStorage.getItem(RES_KEY) === '1'
+} catch {}
+function toggleRes(open: boolean) {
+  resOpen.value = open
+  try {
+    localStorage.setItem(RES_KEY, open ? '1' : '0')
+  } catch {}
+}
+const resShown = (list: CategoryDef[]) => resOpen.value || list.some((c) => c.id === props.category)
+const to = (id: string) => `/${props.provider}/${id}`
+
+// Turning models instead of icons, once the page itself is done and where they are on screen.
+const sideMenu = ref<HTMLElement>()
+const sideLayer = ref<HTMLElement>()
+provideMinis(sideMenu, sideLayer)
+// A few specks of an effect say nothing at this size.
+const NO_PICTURE = new Set(['everything', 'auras'])
+const pictures = ref(false)
+watch(ready, (r) => {
+  pictures.value = false
+  if (r && !saveData() && !window.matchMedia?.('(max-width: 768px)').matches) whenIdle(() => (pictures.value = ready.value))
+})
+const pictureOf = computed(() => {
+  const out = new Map<string, CosmeticItem>()
+  if (!pictures.value) return out
+  for (const g of listGroups.value) {
+    if (g.folds) continue
+    for (const c of g.list) {
+      const it = NO_PICTURE.has(c.id) ? undefined : provider.value.items(c.id).find((x) => x.render === '3d' && !x.thumb)
+      if (it) out.set(c.id, it)
+    }
+  }
+  return out
+})
+const worn = computed(() => (ready.value ? useOutfit(provider.value).worn.value : []))
+const wornModel = computed(() => {
+  const list = worn.value
+  const dress = provider.value.dressPlayer
+  if (!pictures.value || !list.length || !dress) return undefined
+  return { id: `${provider.value.id}:${skinName.value}:${list.map((it) => it.id).join()}`, load: () => provider.value.dressPlayer!(list) }
+})
+
+// ---- header menus ----
+const viewPop = ref<InstanceType<typeof Popover>>()
+const manage = ref<InstanceType<typeof Menu>>()
+const manageItems = computed(() => [
+  { label: 'Rename', icon: 'pi pi-pencil', command: () => void renameCollection() },
+  { label: 'Export as JSON', icon: 'pi pi-file-export', command: exportCollection },
+  { label: 'Import JSON', icon: 'pi pi-file-import', command: () => importInput.value?.click() },
+  ...(collection.value && collection.value.id !== FAV ? [{ label: 'Delete', icon: 'pi pi-trash', command: () => void deleteCollection() }] : []),
+])
+const wearables = computed(() => (collection.value && ready.value ? allItems.value.filter((it) => useOutfit(provider.value).canWear(it)) : []))
+/** Puts on the first item for each slot, over what is worn already. */
+async function wearAll() {
+  const look = useOutfit(provider.value)
+  const set: Record<string, string> = {}
+  for (const it of wearables.value) set[it.category] ??= it.id
+  await look.setAll({ ...look.outfit.value, ...set }, Object.keys(set))
+  router.push(to('outfit'))
+}
 </script>
 
 <template>
   <div class="layout">
     <aside class="side">
       <ProviderSwitch :provider="provider.id" class="side-switch" />
-      <button type="button" class="menu-toggle" :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">
+      <button type="button" class="menu-toggle btn" :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">
         <i class="pi pi-bars" /><span class="menu-label">{{ pageLabel }}</span><i class="pi pi-chevron-down chev" />
       </button>
       <div class="side-body" :class="{ open: menuOpen }">
-        <div class="side-menu" @pointerover="pointAt" @pointerleave="pointAt">
-          <Menu v-if="ready" :model="menuModel" />
-          <div v-else-if="!error" class="menu-wait" aria-hidden="true"><i v-for="i in 18" :key="i" /></div>
+        <div ref="sideMenu" class="side-menu" @pointerover="pointAt" @pointerleave="pointAt">
+          <div class="inner">
+            <div ref="sideLayer" class="layer" />
+            <nav v-if="ready" aria-label="Pages">
+              <RouterLink v-if="hasOutfit && !needsSetup" :to="to('outfit')" class="row look" :class="{ on: isOutfit }">
+                <ItemThumb :provider="provider" :model="wornModel" icon="pi-user" first class="pic" />
+                <span class="label">Outfit<small>{{ worn.length ? `${worn.length} worn` : 'Nothing worn yet' }}</small></span>
+                <i class="pi pi-chevron-right" />
+              </RouterLink>
+              <RouterLink :to="to('home')" class="row" :class="{ on: isHome }"><span class="pic"><i class="pi pi-home" /></span><span class="label">Home</span></RouterLink>
+              <p v-for="s in failed" :key="s.id" class="wait-files">{{ s.name }} couldn't be loaded.</p>
+              <p v-if="needsSetup" class="wait-files">Categories and collections show up here once your files are connected.</p>
+              <template v-else>
+                <template v-for="g in listGroups" :key="g.label + g.list[0]!.id">
+                  <button v-if="g.folds" type="button" class="heading" :aria-expanded="resShown(g.list)" @click="toggleRes(!resShown(g.list))">{{ g.label }}<i :class="resShown(g.list) ? 'pi pi-chevron-down' : 'pi pi-chevron-right'" /></button>
+                  <h2 v-else-if="g.label" class="heading">{{ g.label }}</h2>
+                  <template v-if="!g.folds || resShown(g.list)">
+                    <RouterLink v-for="c in g.list" :key="c.id" :to="to(c.id)" class="row" :class="{ on: c.id === category }" :data-cat="c.id">
+                      <ItemThumb :provider="provider" :item="pictureOf.get(c.id)" :icon="c.icon" class="pic" />
+                      <span class="label">{{ c.label }}</span>
+                      <span class="num">{{ c.count.toLocaleString() }}</span>
+                    </RouterLink>
+                  </template>
+                </template>
+                <h2 class="heading">Collections</h2>
+                <RouterLink v-for="c in collections.all()" :key="c.id" :to="to(COLLECTION_PREFIX + c.id)" class="row" :class="{ on: category === COLLECTION_PREFIX + c.id }">
+                  <span class="pic"><i class="pi pi-bookmark" /></span>
+                  <span class="label">{{ c.name }}</span>
+                  <span class="num">{{ knownCount(c.items).toLocaleString() }}</span>
+                </RouterLink>
+                <button type="button" class="row new" @click="newCollection"><span class="pic"><i class="pi pi-plus" /></span><span class="label">New collection</span></button>
+              </template>
+            </nav>
+            <div v-else-if="!error" class="menu-wait" aria-hidden="true"><i v-for="i in 14" :key="i" /></div>
+          </div>
         </div>
         <SideControls />
+        <SiteInfo :provider="provider.id" />
       </div>
     </aside>
-    <section class="main">
-      <div v-if="!provider.available" class="center">
-        <div>
-          <h2>{{ provider.name }} is coming soon</h2>
-          <p>This section will use its own models, fields and filters.</p>
-        </div>
-      </div>
-      <Message v-else-if="error" severity="error" class="m">{{ error }}</Message>
+    <section class="main" :class="{ items: !isTool && !needsSetup && !error }">
+      <Message v-if="error" severity="error" class="m">{{ error }}</Message>
       <div v-else-if="!ready && (local || isOutfit)" class="center"><ProgressSpinner /></div>
       <LocalSetup v-else-if="needsSetup && provider.setup" :key="provider.id" :setup="provider.setup" :name="provider.name" @connected="reloadKey++" />
       <template v-else>
-      <HomeView v-if="isHome" :provider="provider" @disconnected="reloadKey++" />
-      <OutfitBuilder v-else-if="isOutfit" :provider="provider" />
-      <template v-else>
-      <div v-if="collection" class="collbar">
-        <h2 class="collname icon-text"><i class="pi pi-bookmark-fill" />{{ collection.name }}</h2>
-        <span v-if="ready" class="collcount">{{ plural(allItems.length, 'item') }}</span>
-        <span class="collactions">
-          <Button label="Rename" icon="pi pi-pencil" size="small" severity="secondary" @click="renameCollection" />
-          <Button v-if="collection.id !== 'fav'" label="Delete" icon="pi pi-trash" size="small" severity="secondary" @click="deleteCollection" />
-          <Button label="Export" icon="pi pi-download" size="small" severity="secondary" title="Export this collection as JSON" @click="exportCollection" />
-          <Button label="Import" icon="pi pi-upload" size="small" severity="secondary" title="Import collections from JSON" @click="importInput?.click()" />
-          <input ref="importInput" type="file" accept="application/json,.json" hidden @change="importCollections" />
-        </span>
-      </div>
-      <div class="toolbar">
-        <FilterBar v-model:search="search" v-model:rules="rules" :sorts="sorts" :fields="fields" :measuring="measuring" @update:sorts="setSorts">
-        <Button :label="allSelected ? 'Deselect all' : 'Select all'" :icon="allSelected ? 'pi pi-minus-circle' : 'pi pi-check-square'" size="small" severity="secondary" :disabled="!items.length" @click="toggleSelectAll" />
-        <!-- Selection actions are always there; they gray out (with a tooltip saying why) until they can work. -->
-        <span :title="compareHint"><Button label="Compare" icon="pi pi-clone" size="small" severity="secondary" :disabled="!canCompare" @click="compare" /></span>
-        <span :title="exportHint"><ExportButton :provider="provider" :items="selection.length ? actionItems : []" :disabled="!selection.length" :name="`${collection?.name ?? category ?? 'export'}_selection`" /></span>
-        <template v-if="selection.length">
-          <strong class="selcount">{{ actionItems.length }} selected</strong>
-          <Button label="Clear" size="small" text severity="secondary" @click="clearSelection" />
+        <HomeView v-if="isHome" :provider="provider" @disconnected="reloadKey++" />
+        <OutfitBuilder v-else-if="isOutfit" :provider="provider" />
+        <template v-else>
+          <header class="toolbar">
+            <FilterBar v-model:search="search" v-model:rules="rules" :sorts="sorts" :fields="fields" :matching="passes?.size" :measuring="measuring" @update:sorts="setSorts">
+              <template #title>
+                <h1 class="title">
+                  <span class="text">{{ pageLabel }}</span> <small class="count"><template v-if="ready">{{ plural(items.length, 'item') }}</template></small>
+                </h1>
+              </template>
+              <button v-if="!collection" type="button" class="btn" :class="{ on: onlySaved }" :aria-pressed="onlySaved" title="Show only what is in one of your collections" @click="onlySaved = !onlySaved">Only saved</button>
+              <button type="button" class="btn" :disabled="!items.length" @click="toggleSelectAll">{{ allSelected ? 'Deselect all' : 'Select all' }}</button>
+              <button type="button" class="btn" aria-haspopup="true" @click="viewPop?.toggle($event)">View<i class="pi pi-chevron-down chev" /></button>
+              <template v-if="collection">
+                <button type="button" class="btn" aria-haspopup="true" @click="manage?.toggle($event)">Manage<i class="pi pi-chevron-down chev" /></button>
+                <ExportButton v-if="!selection.length" :provider="provider" :items="actionItems" :name="collection.name" />
+                <button v-if="provider.dressPlayer" type="button" class="btn main" :disabled="!wearables.length" title="Put on the first item for each slot" @click="wearAll">Wear all</button>
+              </template>
+            </FilterBar>
+            <input ref="importInput" type="file" accept="application/json,.json" hidden @change="importCollections" />
+          </header>
+          <GridPlaceholder v-if="!ready || !Grid" :cols="cols" :view="view" />
+          <component
+            :is="Grid"
+            v-else
+            :key="provider.id + category"
+            :provider="provider"
+            :items="displayItems"
+            :cols="cols"
+            :view="view"
+            :selected="selectedSet"
+            :passes="passes"
+            @select="toggleSelected"
+          />
+          <SelectionTray v-if="ready && selection.length" :provider="provider" :items="actionItems" :total="selection.length" @clear="clearSelection">
+            <span :title="compareHint"><button type="button" class="btn" :disabled="!canCompare" @click="compare">Compare</button></span>
+            <span :title="exportHint"><ExportButton :provider="provider" :items="actionItems" :name="`${collection?.name ?? category ?? 'export'}_selection`" main /></span>
+          </SelectionTray>
+          <Menu ref="manage" :model="manageItems" popup class="manage" />
+          <Popover ref="viewPop">
+            <div class="view-options">
+              <SelectButton v-model="view" :options="VIEWS" option-value="value" option-label="title" :allow-empty="false" aria-label="View" />
+              <label v-if="view === 'grid'" class="zoom"><span>Cards per row <b>{{ cols }}</b></span><Slider v-model="cols" :min="2" :max="12" class="slider" aria-label="Cards per row" /></label>
+              <label v-if="view === 'grid'" class="switch-row" title="Everywhere models are shown"><ToggleSwitch v-model="autoRotate" /> Rotate models</label>
+            </div>
+          </Popover>
         </template>
-        <span class="count"><template v-if="ready">{{ plural(items.length, 'item') }}</template></span>
-        <SelectButton v-model="view" :options="VIEWS" option-value="value" option-label="title" :allow-empty="false" size="small" aria-label="View">
-          <template #option="{ option }"><i :class="option.icon" :title="option.title" /></template>
-        </SelectButton>
-        <label v-if="view === 'grid'" class="zoom" title="Cards per row"><i class="pi pi-search-plus" /><Slider v-model="cols" :min="2" :max="12" class="slider" /><i class="pi pi-search-minus" /></label>
-        <label v-if="view === 'grid'" class="zoom" title="Rotate the 3D thumbnails (also applies to the modal, compare and outfit builder)"><ToggleSwitch v-model="autoRotate" /> Auto-rotate</label>
-        </FilterBar>
-      </div>
-      <GridPlaceholder v-if="!ready || !Grid" :cols="cols" :view="view" />
-      <component
-        :is="Grid"
-        v-else
-        :key="provider.id + category"
-        :provider="provider"
-        :items="displayItems"
-        :cols="cols"
-        :view="view"
-        :selected="selectedSet"
-        :passes="passes"
-        @select="toggleSelected"
-      />
-      </template>
       </template>
     </section>
   </div>
 </template>
 
 <style scoped>
-.center { display: grid; place-items: center; flex: 1; text-align: center; }
-.m { margin: 1rem; }
 .layout { display: flex; flex: 1; min-height: 0; }
-.side { width: 250px; display: flex; flex-direction: column; gap: 0.75rem; padding: 0.75rem; border-right: 1px solid var(--av-border); }
+.side { width: 244px; flex: none; display: flex; flex-direction: column; gap: 0.6rem; padding: 0.75rem; border-right: 1px solid var(--av-border); }
 /* Only a wrapper for the phone layout; on a desktop its children are the sidebar's own rows. */
 .side-body { display: contents; }
 .menu-toggle { display: none; }
-.side-menu { flex: 1; min-height: 0; overflow-y: auto; }
-.menu-wait { display: flex; flex-direction: column; gap: 0.9rem; padding: 0.75rem; }
-.menu-wait i { height: 1rem; border-radius: 4px; background: var(--av-hover); }
+.side-menu { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+.inner { position: relative; }
+.layer { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
+nav { display: flex; flex-direction: column; gap: 1px; }
+.row { display: flex; align-items: center; gap: 0.6rem; width: 100%; min-height: 2.2rem; padding: 0 0.7rem 0 0.5rem; border: 0; border-radius: 10px; background: none; color: var(--av-soft); font: inherit; font-size: 0.9rem; text-align: left; text-decoration: none; cursor: pointer; }
+.row:hover { background: var(--av-card); }
+.row.on { background: var(--av-hover); color: var(--av-text); }
+.row:focus-visible, .heading:focus-visible { outline: 2px solid var(--p-primary-color); outline-offset: -2px; }
+.pic { width: 1.9rem; height: 1.9rem; display: grid; place-items: center; flex: none; color: var(--av-mute); }
+.label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.num { font-size: 0.8rem; color: var(--av-mute); font-variant-numeric: tabular-nums; }
+.look { min-height: 3.9rem; margin-bottom: 0.3rem; color: var(--av-text); font-weight: 500; }
+.look .pic { width: 2.6rem; height: 3.5rem; }
+.look small { display: block; font-size: 0.8rem; font-weight: 450; color: var(--av-mute); }
+.look > .pi { font-size: 0.75rem; }
+.heading { display: flex; align-items: center; gap: 0.5rem; width: 100%; margin: 0.8rem 0 0.2rem; padding: 0.2rem 0.6rem; border: 0; border-radius: 8px; background: none; color: var(--av-mute); font: inherit; font-size: 0.8rem; font-weight: 450; text-align: left; }
+button.heading { cursor: pointer; }
+.heading .pi { font-size: 0.65rem; }
+.new { color: var(--av-mute); }
+.wait-files { margin: 0.75rem 0.6rem; font-size: 0.875rem; line-height: 1.45; color: var(--av-mute); }
+.menu-wait { display: flex; flex-direction: column; gap: 1.1rem; padding: 0.9rem 0.6rem; }
+.menu-wait i { height: 1rem; border-radius: 5px; background: var(--av-card); }
 .menu-wait i:nth-child(3n) { width: 70%; }
-.side :deep(.p-menu) { width: 100%; border: 0; background: transparent; }
-.side :deep(.cat-active .p-menu-item-content) { background: var(--av-border); color: var(--p-primary-color); }
-.main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-.toolbar { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; padding: 0.75rem 1rem; border-bottom: 1px solid var(--av-border); }
-.collbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; padding: 0.75rem 1rem; border-bottom: 1px solid var(--av-border); background: var(--av-card); }
-.collname { margin: 0; font-size: 1.2rem; line-height: 1; gap: 0.6rem; }
-.collname .pi { color: var(--p-primary-color); font-size: 1.1rem; }
-.collcount { opacity: 0.6; }
-.collactions { margin-left: auto; display: flex; flex-wrap: wrap; gap: 0.6rem; }
-.selcount { color: var(--p-primary-color); }
-.ms { min-width: 12rem; max-width: 22rem; }
-.count { margin-left: auto; opacity: 0.6; }
-.zoom { display: flex; align-items: center; gap: 0.6rem; opacity: 0.85; }
-.slider { width: 9rem; }
+/* Header, items and selection bar in one column; the details panel beside all three (see CosmeticGrid). */
+section.main { position: relative; flex: 1; min-width: 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr) auto; }
+/* The panel's place is there before the panel is, or the cards would jump. (As wide as useWide() says.) */
+@media (min-width: 1101px) { section.main.items { grid-template-columns: minmax(0, 1fr) 332px; } }
+.center { grid-area: 1 / 1 / -1 / -1; display: grid; place-items: center; }
+.m { grid-column: 1 / -1; margin: 1rem; }
+.toolbar { grid-column: 1; grid-row: 1; --pad-x: 1rem; --pad-y: 0.7rem; padding: var(--pad-y) var(--pad-x); border-bottom: 1px solid var(--av-border); }
+.title { margin: 0 0.5rem 0 0; display: flex; align-items: baseline; gap: 0.5rem; min-width: 0; font-size: 1.5rem; font-weight: 500; }
+.title .text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.count { font-size: 0.875rem; font-weight: 450; color: var(--av-mute); white-space: nowrap; }
+.view-options { display: flex; flex-direction: column; gap: 0.9rem; width: 15rem; padding: 0.25rem; }
+.zoom { display: flex; flex-direction: column; gap: 0.9rem; font-size: 0.9rem; }
+.zoom span { display: flex; justify-content: space-between; }
+.slider { margin: 0 0.6rem 0.3rem; }
 @media (max-width: 768px) {
   .layout { flex-direction: column; }
-  /* Without the min-height the grid would grow to its full length, and the shared canvas with it. */
-  .main { min-height: 0; }
-  .side { width: 100%; flex-shrink: 0; flex-direction: row; flex-wrap: wrap; align-items: stretch; gap: 0.5rem; padding: 0.5rem; border-right: 0; border-bottom: 1px solid var(--av-border); }
+  .side { width: 100%; flex-direction: row; flex-wrap: wrap; align-items: stretch; gap: 0.5rem; padding: 0.5rem; border-right: 0; border-bottom: 1px solid var(--av-border); }
   .side-switch { flex: 1 1 8rem; min-width: 0; }
-  .menu-toggle { flex: 1 1 8rem; min-width: 0; display: flex; align-items: center; gap: 0.5rem; padding: 0 0.8rem; background: var(--av-card); color: var(--av-text); border: 1px solid var(--av-border); border-radius: 8px; font: inherit; cursor: pointer; }
-  .menu-label { flex: 1; min-width: 0; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .menu-toggle { flex: 1 1 8rem; min-width: 0; display: flex; height: 3rem; }
+  .menu-label { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; }
   .side-body { display: none; flex-basis: 100%; }
-  .side-body.open { display: flex; flex-direction: column; gap: 0.75rem; max-height: 60vh; overflow-y: auto; }
+  .side-body.open { display: flex; flex-direction: column; gap: 0.75rem; max-height: 70vh; overflow-y: auto; }
   .side-menu { flex: none; overflow: visible; }
-  .toolbar, .collbar { padding: 0.5rem; gap: 0.5rem; }
-  .collactions { margin-left: 0; }
-  .slider { width: 6rem; }
+  .toolbar { --pad-x: 0.5rem; --pad-y: 0.5rem; }
+  .title { flex-basis: 100%; }
 }
 </style>

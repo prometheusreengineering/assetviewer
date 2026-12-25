@@ -16,6 +16,7 @@
     "test:browser": "vitest run --project browser"
   },
   "dependencies": {
+    "@fontsource-variable/space-grotesk": "^5.3.1",
     "@primeuix/themes": "^3.0.1",
     "fflate": "^0.8.3",
     "idb-keyval": "^6.3.0",

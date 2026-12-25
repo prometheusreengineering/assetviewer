@@ -4,7 +4,7 @@ import App from '../../src/App.vue'
 import { stats } from '../../src/stats'
 import { installBitmapStubs } from '../helpers/bitmaps'
 import { installDawnCdn } from '../helpers/cdnMock'
-import { $, $$, loaded, mountApp, settle } from '../helpers/mount'
+import { $, $$, loaded, mountApp, press, settle } from '../helpers/mount'
 import { FakeWebGLRenderer } from '../helpers/webgl'
 import { DAWN_FILES } from '../fixtures/dawn'
 
@@ -29,7 +29,7 @@ const open = async (path: string) => {
   await loaded()
   return m
 }
-const menu = () => $$('.side .p-menu-item-label').map((e) => e.textContent!.trim())
+const menu = () => $$('.side nav .row').map((e) => `${e.querySelector('.label')!.firstChild!.textContent}${e.querySelector('.num') ? ` (${e.querySelector('.num')!.textContent})` : ''}`)
 
 describe('Dawn in the app', () => {
   it('/dawn goes home with Dawn credits; the sidebar lists the Dawn categories', async () => {
@@ -37,8 +37,12 @@ describe('Dawn in the app', () => {
     expect(router.currentRoute.value.path).toBe('/dawn/home')
     expect($('.home .lead')!.textContent).toContain('Dawn Client cosmetics')
     expect($('.home')!.textContent).toContain('assets.dawn.gg')
-    expect(menu().slice(0, 4)).toEqual(['Home', 'Everything (17)', 'Hats (3)', 'Wings (1)'])
+    expect(menu().slice(0, 5)).toEqual(['Outfit', 'Home', 'All (17)', 'Hats (3)', 'Wings (1)'])
     expect(menu()).toContain('Armor trims (1)')
+    // resources stay folded until asked for
+    expect(menu()).not.toContain('Language files (1)')
+    press($('button.heading'))
+    await settle()
     expect(menu()).toContain('Language files (1)')
     expect(menu()).toContain('Emotes (2)')
     expect(document.title).toBe('Asset Viewer – Dawn Client cosmetics viewer')

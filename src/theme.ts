@@ -1,25 +1,21 @@
 import { ref, watch } from 'vue'
 
-// Dark by default; the choice is remembered. PrimeVue's `.app-dark` selector on <html> switches its palette.
-const KEY = 'assetviewer.theme'
+// Dark unless the viewer switched; PrimeVue's `.app-dark` selector on <html> switches its palette.
+// Not the older `assetviewer.theme`: that also held the system's preference, which nobody had picked here.
+const KEY = 'assetviewer.colours'
 let initial = true
 try {
-  const saved = localStorage.getItem(KEY)
-  initial = saved ? saved === 'dark' : !window.matchMedia?.('(prefers-color-scheme: light)').matches
+  initial = localStorage.getItem(KEY) !== 'light'
 } catch {
   /* storage blocked */
 }
 export const dark = ref(initial)
 
-watch(
-  dark,
-  (d) => {
-    document.documentElement.classList.toggle('app-dark', d)
-    try {
-      localStorage.setItem(KEY, d ? 'dark' : 'light')
-    } catch {
-      /* ignore */
-    }
-  },
-  { immediate: true },
-)
+watch(dark, (d) => document.documentElement.classList.toggle('app-dark', d), { immediate: true })
+watch(dark, (d) => {
+  try {
+    localStorage.setItem(KEY, d ? 'dark' : 'light')
+  } catch {
+    /* ignore */
+  }
+})

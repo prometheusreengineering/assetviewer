@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import Button from 'primevue/button'
 import Dialog from 'primevue/dialog'
 import ProgressBar from 'primevue/progressbar'
 import type { AsyncZippable } from 'fflate'
@@ -7,8 +6,10 @@ import { computed, ref } from 'vue'
 import { download } from '../download'
 import { formatBytes } from '../format'
 import type { CosmeticItem, CosmeticProvider } from '../providers/types'
+import { provideMinis } from '../minis'
+import ItemThumb from './ItemThumb.vue'
 
-const props = defineProps<{ provider: CosmeticProvider; items: CosmeticItem[]; name: string; disabled?: boolean }>()
+const props = defineProps<{ provider: CosmeticProvider; items: CosmeticItem[]; name: string; disabled?: boolean; main?: boolean }>()
 
 const open = ref(false)
 const phase = ref<'confirm' | 'fetching' | 'zipping' | 'done' | 'error'>('confirm')
@@ -19,8 +20,9 @@ let cancelled = false
 
 const estimate = computed(() => (open.value ? props.items.reduce((s, it) => s + (props.provider.estimateSize?.(it) ?? 0), 0) : 0))
 const mb = formatBytes
-// Big exports get a confirmation first; small ones start right away.
-const big = computed(() => props.items.length > 300 || estimate.value > 100e6)
+/** The dialog lists this many; the rest is a number. */
+const LISTED = 8
+const listed = computed(() => (open.value ? props.items.slice(0, LISTED) : []))
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'item'
 
 function start() {
@@ -28,7 +30,6 @@ function start() {
   phase.value = 'confirm'
   done.value = 0
   failed.value = []
-  if (!big.value) run()
 }
 
 async function run() {
@@ -76,27 +77,30 @@ function cancel() {
   cancelled = true
   open.value = false
 }
+const list = ref<HTMLElement>()
+const layer = ref<HTMLElement>()
+provideMinis(list, layer)
 </script>
 
 <template>
-  <Button
-    icon="pi pi-download"
-    :label="items.length ? `Export (${items.length})` : 'Export'"
-    size="small"
-    severity="secondary"
-    :disabled="disabled || !items.length || !provider.sourceFiles"
-    @click="start"
-  />
-  <Dialog :visible="open" modal :draggable="false" :style="{ width: 'min(440px, 92vw)' }" @update:visible="(v: boolean) => !v && cancel()">
-    <template #header><span class="title icon-text"><i class="pi pi-download" />Export as ZIP</span></template>
+  <button type="button" class="btn" :class="{ main }" :disabled="disabled || !items.length || !provider.sourceFiles" @click="start"><i class="pi pi-download" />Export</button>
+  <Dialog :visible="open" modal :draggable="false" :header="`Export ${items.length.toLocaleString()} ${items.length === 1 ? 'item' : 'items'}`" :style="{ width: 'min(500px, 94vw)' }" @update:visible="(v: boolean) => !v && cancel()">
+    <div ref="list" class="list">
+      <div class="inner">
+        <div ref="layer" class="layer" />
+        <div v-for="it in listed" :key="it.id" class="row">
+          <ItemThumb :provider="provider" :item="it" class="pic" />
+          <span class="what"><span class="item">{{ it.name }}</span><span class="dim">{{ slug(it.category) }}/{{ slug(it.name) }}/</span></span>
+          <span class="dim">{{ mb(provider.estimateSize?.(it) ?? 0) }}</span>
+        </div>
+        <p v-if="items.length > LISTED" class="more dim">and {{ (items.length - LISTED).toLocaleString() }} more</p>
+      </div>
+    </div>
     <div class="body">
-      <template v-if="phase === 'confirm'">
-        <p>{{ items.length.toLocaleString() }} items, about {{ mb(estimate) }} of source files.</p>
-        <p class="dim">Files are grouped as category/item/…; this can take a while for large sets.</p>
-      </template>
+      <p v-if="phase === 'confirm'" class="dim">One ZIP of the source files, about {{ mb(estimate) }}, with a folder for each item.{{ items.length > 300 ? ' This can take a while.' : '' }}</p>
       <template v-else-if="phase === 'fetching' || phase === 'zipping'">
-        <ProgressBar :value="Math.round((done / Math.max(items.length, 1)) * 100)" :mode="phase === 'zipping' ? 'indeterminate' : 'determinate'" />
-        <p class="dim">{{ phase === 'zipping' ? 'Building the zip…' : `Collecting files ${done} / ${items.length}` }}</p>
+        <ProgressBar :value="Math.round((done / Math.max(items.length, 1)) * 100)" :mode="phase === 'zipping' ? 'indeterminate' : 'determinate'" :show-value="false" class="progress" />
+        <p class="dim">{{ phase === 'zipping' ? 'Building the ZIP…' : `Collecting files, ${done.toLocaleString()} of ${items.length.toLocaleString()}` }}</p>
       </template>
       <p v-else-if="phase === 'done'">Downloaded ({{ message }}).</p>
       <p v-else class="err">{{ message }}</p>
@@ -106,20 +110,27 @@ function cancel() {
       </details>
     </div>
     <template #footer>
-      <Button v-if="phase === 'confirm'" label="Cancel" size="small" severity="secondary" @click="cancel" />
-      <Button v-if="phase === 'confirm'" label="Export" icon="pi pi-download" size="small" @click="run" />
-      <Button v-if="phase === 'fetching' || phase === 'zipping'" label="Cancel" size="small" severity="secondary" @click="cancel" />
-      <Button v-if="phase === 'done' || phase === 'error'" label="Close" size="small" @click="open = false" />
+      <button v-if="phase === 'confirm' || phase === 'fetching' || phase === 'zipping'" type="button" class="btn lift" @click="cancel">Cancel</button>
+      <button v-if="phase === 'confirm'" type="button" class="btn main go" @click="run"><i class="pi pi-download" />Export {{ mb(estimate) }}</button>
+      <button v-if="phase === 'done' || phase === 'error'" type="button" class="btn main" @click="open = false">Close</button>
     </template>
   </Dialog>
 </template>
 
 <style scoped>
-.title { font-weight: 600; font-size: 1.1rem; gap: 0.6rem; }
-.title .pi { color: var(--p-primary-color); }
-.body { display: flex; flex-direction: column; gap: 0.75rem; }
-.dim { opacity: 0.65; font-size: 0.9rem; margin: 0; }
+.list { max-height: 44vh; overflow-y: auto; border-top: 1px solid var(--av-border); }
+.inner { position: relative; }
+.layer { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
+.row { display: flex; align-items: center; gap: 0.9rem; padding: 0.4rem 0; border-bottom: 1px solid var(--av-border); }
+.pic { width: 52px; height: 44px; }
+.what { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.item { font-weight: 500; }
+.item, .what .dim { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dim { color: var(--av-mute); font-size: 0.85rem; }
+.more { padding: 0.6rem 0; }
+.body { display: flex; flex-direction: column; gap: 0.75rem; margin-top: 1rem; }
+.progress { height: 6px; }
 p { margin: 0; }
 .err { color: var(--p-red-400); }
-.failed { font-size: 0.8rem; opacity: 0.8; max-height: 10rem; overflow: auto; }
+.failed { font-size: 0.8rem; max-height: 10rem; overflow: auto; }
 </style>

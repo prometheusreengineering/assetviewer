@@ -1,53 +1,46 @@
 <script setup lang="ts">
-import Button from 'primevue/button'
 import Select from 'primevue/select'
 import Slider from 'primevue/slider'
 import ToggleSwitch from 'primevue/toggleswitch'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { notify } from '../dialogs'
+import { COLLECTION_PREFIX, useCollections } from '../collections'
+import { askText, notify } from '../dialogs'
+import { provideMinis } from '../minis'
+import { encodeOutfit, outfitSlots, parseOutfit, posesOf, useOutfit, type Outfit } from '../outfit'
 import type { ArmorMode, ArmorPiece, CosmeticProvider, Timeline } from '../providers/types'
 import { skinName } from '../skin'
 import { autoRotate, freeRotate } from '../viewPrefs'
 import { Viewer } from '../three/viewer'
+import ControlsHelp from './ControlsHelp.vue'
+import ItemPicker from './ItemPicker.vue'
+import ItemThumb from './ItemThumb.vue'
 
 const props = defineProps<{ provider: CosmeticProvider }>()
 const route = useRoute()
 const router = useRouter()
 
-// Every wearable 3D category is a slot; the emote category gives the poses.
-const emoteCat = props.provider.emoteCategory === undefined ? 'emotes' : props.provider.emoteCategory
-const slots = computed(() => props.provider.categories().filter((c) => c.group?.startsWith('Cosmetics') && c.id !== emoteCat))
-// Only what can be worn (a few cosmetics are flat images without a model).
-const options = (cat: string) => props.provider.items(cat).filter((it) => it.render === '3d').map((it) => ({ label: it.name, value: it.id }))
-const optionCache = new Map<string, { label: string; value: string }[]>()
-const optionsFor = (cat: string) => {
-  if (!optionCache.has(cat)) optionCache.set(cat, options(cat))
-  return optionCache.get(cat)!
-}
-const emoteOptions = computed(() => (emoteCat ? props.provider.items(emoteCat) : []).map((e) => ({ label: e.name, value: e.id })))
+const look = useOutfit(props.provider)
+const { outfit, emoteId, note, worn } = look
+const slots = computed(() => outfitSlots(props.provider))
+const emoteOptions = computed(() => posesOf(props.provider).map((e) => ({ label: e.name, value: e.id })))
 
-// Outfit = category -> item id. The URL (?o=cat:id,...&e=emote) wins over the saved outfit, so links share it.
-// Per provider (Lunar keeps the original key so saved outfits survive).
-const KEY = props.provider.id === 'lunar' ? 'assetviewer.outfit' : `assetviewer.outfit.${props.provider.id}`
-type Outfit = Record<string, string>
-function parseOutfit(o: unknown): Outfit {
-  if (typeof o !== 'string' || !o) return {}
-  return Object.fromEntries(
-    o
-      .split(',')
-      .map((p) => [p.slice(0, p.indexOf(':')), p.slice(p.indexOf(':') + 1)])
-      .filter(([c, id]) => c && id),
-  )
-}
-const encode = (o: Outfit) => Object.entries(o).map(([c, id]) => `${c}:${id}`).join(',')
-let saved: { o?: string; e?: string } = {}
-try {
-  saved = JSON.parse(localStorage.getItem(KEY) ?? '{}')
-} catch {}
+// A link (?o=cat:id,...&e=emote) wins over the saved outfit, which stays saved until something is changed here.
 const fromUrl = typeof route.query.o === 'string' || typeof route.query.e === 'string'
-const outfit = ref<Outfit>(parseOutfit(fromUrl ? route.query.o : saved.o))
-const emoteId = ref<string | null>(((fromUrl ? route.query.e : saved.e) as string) || null)
+if (fromUrl) look.show(parseOutfit(route.query.o), typeof route.query.e === 'string' && route.query.e ? route.query.e : null)
+else {
+  // What putting it on took off ("Wear all") is still worth saying.
+  const said = note.value
+  look.reload()
+  note.value = said
+}
+let touched = false
+const query = () => ({ o: encodeOutfit(outfit.value) || undefined, e: emoteId.value || undefined })
+const itemIn = (cat: string) => (outfit.value[cat] ? props.provider.itemById?.(outfit.value[cat]!) : undefined)
+
+// The slot being filled: its items are laid out below the player.
+const active = ref(slots.value.find((s) => outfit.value[s.id])?.id ?? slots.value[0]?.id ?? '')
+const activeSlot = computed(() => slots.value.find((s) => s.id === active.value))
 
 const host = ref<HTMLElement>()
 let viewer: Viewer | undefined
@@ -57,8 +50,6 @@ const timeline = shallowRef<Timeline>()
 const tlTime = ref(0)
 const playing = ref(true)
 let token = 0
-
-const worn = computed(() => Object.values(outfit.value).map((id) => props.provider.itemById?.(id)).filter((x) => !!x))
 
 async function rebuild() {
   if (!viewer || !props.provider.dressPlayer) return
@@ -80,49 +71,14 @@ async function rebuild() {
   }
 }
 
-watch([outfit, emoteId], ([o, e]) => {
-  const q = { o: encode(o) || undefined, e: e || undefined }
-  try {
-    localStorage.setItem(KEY, JSON.stringify(q))
-  } catch {}
-  router.replace({ query: { ...route.query, ...q } })
+watch([outfit, emoteId], () => {
+  touched = true
+  router.replace({ query: { ...route.query, ...query() } })
   rebuild()
-}, { deep: true })
+})
 watch(autoRotate, (v) => viewer && (viewer.autoRotate = v))
 watch(freeRotate, (v) => viewer?.setFreeRotate(v))
 
-// Items some cosmetics can't be worn with (Essential MUTUALLY_EXCLUSIVE): putting one on takes off the other.
-const note = ref('')
-const nameOf = (id: string) => props.provider.itemById?.(id)?.name ?? id
-/** Drops what conflicts with the slots in `first` (kept), then any later conflicts in slot order. */
-async function withoutConflicts(o: Outfit, first: string[]): Promise<{ outfit: Outfit; removed: string[] }> {
-  if (!props.provider.exclusions) return { outfit: o, removed: [] }
-  const order = [...first, ...Object.keys(o).filter((c) => !first.includes(c))]
-  const kept: Outfit = {}
-  const excl = new Map<string, string[]>()
-  const removed: string[] = []
-  for (const cat of order) {
-    const id = o[cat]
-    const item = id ? props.provider.itemById?.(id) : undefined
-    if (!id || !item) continue
-    excl.set(cat, await props.provider.exclusions(item))
-    const clash = Object.keys(kept).find((k) => excl.get(k)!.includes(cat) || excl.get(cat)!.includes(k))
-    if (clash) removed.push(`${nameOf(id)} (can't be worn with ${nameOf(kept[clash]!)})`)
-    else kept[cat] = id
-  }
-  return { outfit: kept, removed }
-}
-let setToken = 0
-async function setSlot(cat: string, id: string | null) {
-  const o = { ...outfit.value }
-  if (id) o[cat] = id
-  else delete o[cat]
-  const mine = ++setToken
-  const r = id ? await withoutConflicts(o, [cat]) : { outfit: o, removed: [] }
-  if (mine !== setToken) return
-  note.value = r.removed.length ? `Took off ${r.removed.join(', ')}` : ''
-  outfit.value = r.outfit
-}
 // Slots left out of "Random" (the dice on each row). Stored as exclusions so new slots start included.
 const RANDOM_KEY = props.provider.id === 'lunar' ? 'assetviewer.outfit.random' : `assetviewer.outfit.random.${props.provider.id}`
 const noRandom = ref(new Set<string>())
@@ -140,18 +96,15 @@ function toggleRandom(cat: string) {
   } catch {}
 }
 async function randomize() {
-  // Every included slot gets a random item; excluded slots keep what they have (and win any conflict).
+  // Every included slot gets a random item; excluded slots keep what they have.
   const o: Outfit = { ...outfit.value }
   for (const s of slots.value) {
     if (noRandom.value.has(s.id)) continue
     const list = props.provider.items(s.id).filter((it) => it.render === '3d')
     if (list.length) o[s.id] = list[Math.floor(Math.random() * list.length)]!.id
   }
-  const mine = ++setToken
-  const r = await withoutConflicts(o, Object.keys(o).filter((c) => noRandom.value.has(c)))
-  if (mine !== setToken) return
-  note.value = r.removed.length ? `Left out ${r.removed.join(', ')}` : ''
-  outfit.value = r.outfit
+  // Excluded slots win any conflict.
+  await look.setAll(o, Object.keys(o).filter((c) => noRandom.value.has(c)))
 }
 // Armor (providers with armor rules): stand-in pieces and how they share the player with cosmetics.
 const ARMOR_KEY = `assetviewer.outfit.armor.${props.provider.id}`
@@ -182,21 +135,28 @@ watch([armor, armorMode], ([pieces, mode]) => {
   } catch {}
   rebuild()
 })
-function clearOutfit() {
-  outfit.value = {}
-  note.value = ''
+/** The outfit as a collection of its own. */
+async function saveLook() {
+  const name = await askText({ title: 'Save look', icon: 'pi pi-bookmark', message: 'Keeps what the player wears as a collection.', placeholder: 'Collection name', confirmLabel: 'Save' })
+  if (!name) return
+  const lists = useCollections(props.provider.id)
+  const c = lists.create(name)
+  for (const it of worn.value) lists.set(c.id, it.id, true)
+  router.push(`/${props.provider.id}/${COLLECTION_PREFIX}${c.id}`)
 }
 const copied = ref(false)
 async function copyLink() {
   try {
-    await navigator.clipboard.writeText(location.href)
+    // Not the address as it is: a saved outfit isn't in it until it is changed.
+    const { href } = router.resolve({ path: route.path, query: query() })
+    await navigator.clipboard.writeText(new URL(href, location.href).href)
   } catch {
     return notify('Could not copy the link', 'The browser blocked clipboard access. Copy it from the address bar instead.', 'pi pi-exclamation-triangle')
   }
   copied.value = true
   setTimeout(() => (copied.value = false), 1500)
 }
-// The header's player name changed.
+// The player name changed.
 watch(skinName, rebuild)
 function togglePlay() {
   if (!timeline.value) return
@@ -222,112 +182,132 @@ onBeforeUnmount(() => {
   token++
   viewer?.dispose()
   viewer = undefined
+  // Someone's link that was only looked at isn't yours.
+  if (fromUrl && !touched) look.reload()
+  note.value = ''
 })
+
+// ---- small previews in the slots ----
+const slotsEl = ref<HTMLElement>()
+const slotsLayer = ref<HTMLElement>()
+provideMinis(slotsEl, slotsLayer)
 </script>
 
 <template>
   <div class="outfit">
-    <aside class="slots">
-      <div class="head">
-        <Button label="Random" icon="pi pi-sparkles" size="small" severity="secondary" :disabled="noRandom.size >= slots.length" title="Fill every slot whose dice is on with a random item" @click="randomize" />
-        <Button label="Clear" icon="pi pi-times" size="small" severity="secondary" :disabled="!worn.length" @click="clearOutfit" />
-        <Button :label="copied ? 'Copied' : 'Copy link'" icon="pi pi-link" size="small" severity="secondary" @click="copyLink" />
+    <header class="top">
+      <h1>Outfit <small class="count">{{ worn.length }} worn</small></h1>
+      <div class="actions">
+        <Select v-if="emoteOptions.length" :model-value="emoteId" :options="emoteOptions" option-label="label" option-value="value" filter show-clear placeholder="Pose: standing" aria-label="Pose" :virtual-scroller-options="{ itemSize: 34 }" class="pose" @update:model-value="(v: string | null) => look.setEmote(v)" />
+        <button type="button" class="btn main" :disabled="noRandom.size >= slots.length" title="Fill every slot whose dice is on with a random item" @click="randomize"><i class="pi pi-sparkles" />Random</button>
+        <button type="button" class="btn" :disabled="!worn.length" @click="look.clear()">Clear</button>
+        <button type="button" class="btn" :disabled="!worn.length" title="Keep these items as a collection" @click="saveLook"><i class="pi pi-bookmark" />Save look</button>
+        <button type="button" class="btn" @click="copyLink"><i class="pi pi-link" />{{ copied ? 'Copied' : 'Copy link' }}</button>
       </div>
-      <div v-for="s in slots" :key="s.id" class="slot">
-        <span class="icon-text"><i :class="['pi', s.icon]" />{{ s.label }}</span>
-        <button
-          type="button"
-          class="dice"
-          :class="{ off: noRandom.has(s.id) }"
-          :title="noRandom.has(s.id) ? 'Not randomized: click to include in Random' : 'Randomized: click to keep this slot when pressing Random'"
-          :aria-pressed="!noRandom.has(s.id)"
-          @click="toggleRandom(s.id)"
-        >
-          <i class="pi pi-sparkles" />
-        </button>
-        <Select
-          :model-value="outfit[s.id] ?? null"
-          :options="optionsFor(s.id)"
-          option-label="label"
-          option-value="value"
-          filter
-          show-clear
-          size="small"
-          placeholder="None"
-          :virtual-scroller-options="{ itemSize: 34 }"
-          class="pick"
-          @update:model-value="(v: string | null) => setSlot(s.id, v)"
-        />
-      </div>
-      <p v-if="note" class="note icon-text"><i class="pi pi-info-circle" />{{ note }}</p>
-      <template v-if="provider.armor">
-        <h3 class="sub">Armor</h3>
-        <div class="armor">
-          <button
-            v-for="p in PIECES"
-            :key="p.id"
-            type="button"
-            class="piece"
-            :class="{ on: armor.includes(p.id) }"
-            :aria-pressed="armor.includes(p.id)"
-            :title="`${armor.includes(p.id) ? 'Take off' : 'Wear'} ${p.label.toLowerCase()} (a drawn stand-in, not Minecraft's texture)`"
-            @click="toggleArmor(p.id)"
-          >
-            {{ p.label }}
-          </button>
-        </div>
-        <Select v-model="armorMode" :options="MODES" option-label="label" option-value="value" size="small" class="mode" :disabled="!armor.length" title="Essential Mod's setting for cosmetics worn together with armor" />
-      </template>
-    </aside>
+    </header>
     <section class="stage">
       <div ref="host" class="canvas" />
       <i v-if="loading" class="pi pi-spin pi-spinner busy" />
       <p v-if="error" class="err">{{ error }}</p>
+      <ControlsHelp />
       <div class="controls">
-        <label><ToggleSwitch v-model="autoRotate" /> Auto-rotate</label>
-        <label title="On: rotate freely in any direction. Off: stay upright (also applies to the preview and compare views)"><ToggleSwitch v-model="freeRotate" /> Free rotate</label>
-        <Select v-if="emoteOptions.length" v-model="emoteId" :options="emoteOptions" option-label="label" option-value="value" filter show-clear size="small" placeholder="Pose: standing" class="pose" />
         <template v-if="timeline">
-          <Button :icon="playing ? 'pi pi-pause' : 'pi pi-play'" size="small" text rounded @click="togglePlay" />
-          <Slider :model-value="tlTime" :min="0" :max="timeline.duration" :step="0.05" class="scrub" @update:model-value="seek" />
+          <button type="button" class="btn square main" :title="playing ? 'Pause' : 'Play'" :aria-label="playing ? 'Pause' : 'Play'" @click="togglePlay"><i :class="playing ? 'pi pi-pause' : 'pi pi-play'" /></button>
+          <Slider :model-value="tlTime" :min="0" :max="timeline.duration" :step="0.05" class="scrub" aria-label="Time" @update:model-value="seek" />
         </template>
-        <span class="count">{{ worn.length }} worn</span>
+        <label class="switch-row"><ToggleSwitch v-model="autoRotate" /> Rotate</label>
+        <label class="switch-row" title="On: turn it to any angle. Off: it stays upright."><ToggleSwitch v-model="freeRotate" /> Free angle</label>
       </div>
     </section>
+    <ItemPicker v-if="activeSlot" class="picker" :provider="provider" :category="activeSlot.id" :label="activeSlot.label" :worn="outfit[activeSlot.id]" @pick="(it) => look.toggle(it)" />
+    <aside ref="slotsEl" class="side" aria-label="Slots">
+      <div class="inner">
+        <div ref="slotsLayer" class="layer" />
+        <p v-if="note" class="note"><i class="pi pi-info-circle" /> {{ note }}</p>
+        <div v-for="s in slots" :key="s.id" class="slot" :class="{ on: s.id === active }">
+          <button type="button" class="open" :aria-pressed="s.id === active" @click="active = s.id">
+            <ItemThumb :provider="provider" :item="itemIn(s.id)" :icon="s.icon" class="pic" />
+            <span class="what"><span class="item">{{ itemIn(s.id)?.name ?? 'Empty' }}</span><span class="cat">{{ s.label }}</span></span>
+          </button>
+          <button
+            type="button"
+            class="btn square quiet dice"
+            :class="{ off: noRandom.has(s.id) }"
+            :title="noRandom.has(s.id) ? 'Random leaves this slot alone: click to include it' : 'Random fills this slot: click to keep it as it is'"
+            :aria-label="`Random fills ${s.label}`"
+            :aria-pressed="!noRandom.has(s.id)"
+            @click="toggleRandom(s.id)"
+          >
+            <i class="pi pi-sparkles" />
+          </button>
+          <button type="button" class="btn square quiet off-btn" :disabled="!outfit[s.id]" title="Take off" :aria-label="`Take off ${s.label}`" @click="look.takeOff(s.id)"><i class="pi pi-times" /></button>
+        </div>
+        <div v-if="provider.armor" class="armor">
+          <h2>Armor</h2>
+          <div class="pieces">
+            <button
+              v-for="p in PIECES"
+              :key="p.id"
+              type="button"
+              class="btn piece"
+              :class="{ on: armor.includes(p.id) }"
+              :aria-pressed="armor.includes(p.id)"
+              :title="`${armor.includes(p.id) ? 'Take off' : 'Wear'} ${p.label.toLowerCase()} (a drawn stand-in, not Minecraft's texture)`"
+              @click="toggleArmor(p.id)"
+            >
+              {{ p.label }}
+            </button>
+          </div>
+          <Select v-model="armorMode" :options="MODES" option-label="label" option-value="value" class="mode" :disabled="!armor.length" aria-label="Armor and cosmetics" title="Essential Mod's setting for cosmetics worn together with armor" />
+        </div>
+      </div>
+    </aside>
   </div>
 </template>
 
 <style scoped>
-.outfit { display: flex; flex: 1; min-height: 0; }
-.slots { width: 330px; overflow-y: auto; padding: 0.75rem 1rem; border-right: 1px solid var(--av-border); display: flex; flex-direction: column; gap: 0.5rem; }
-.head { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.25rem; }
-.slot { display: grid; grid-template-columns: 6.5rem auto 1fr; align-items: center; gap: 0.4rem; font-size: 0.85rem; }
-.dice { display: grid; place-items: center; width: 1.7rem; height: 1.7rem; padding: 0; border: 1px solid var(--av-border); border-radius: 6px; background: var(--av-card); color: var(--p-primary-color); cursor: pointer; }
-.dice:hover { background: var(--av-hover); }
-.dice.off { color: var(--av-text); opacity: 0.35; border-style: dashed; }
-.dice .pi { font-size: 0.75rem; opacity: 1; }
-.slot > span { opacity: 0.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.slot .pi { font-size: 0.8rem; opacity: 0.7; }
-.pick { min-width: 0; }
-.note { font-size: 0.8rem; opacity: 0.75; gap: 0.4rem; margin: 0.25rem 0 0; }
-.sub { font-size: 0.85rem; font-weight: 600; margin: 0.75rem 0 0; opacity: 0.8; }
-.armor { display: flex; flex-wrap: wrap; gap: 0.35rem; }
-.piece { padding: 0.3rem 0.6rem; border: 1px solid var(--av-border); border-radius: 6px; background: var(--av-card); color: var(--av-text); font: inherit; font-size: 0.8rem; cursor: pointer; }
-.piece:hover { background: var(--av-hover); }
-.piece.on { border-color: var(--p-primary-color); color: var(--p-primary-color); }
+.outfit { grid-row: 1 / -1; grid-column: 1 / -1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 332px; grid-template-rows: auto minmax(0, 1fr) auto; }
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; padding: 0.75rem 1rem; border-bottom: 1px solid var(--av-border); }
+h1 { margin: 0; font-size: 1.5rem; font-weight: 500; white-space: nowrap; }
+h1 small { font-size: 0.9rem; font-weight: 450; color: var(--av-mute); }
+.actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-left: auto; }
+.pose { width: 11rem; }
+.stage { position: relative; min-height: 0; }
+.canvas { position: absolute; inset: 0 0 3.2rem; cursor: grab; }
+.canvas:active { cursor: grabbing; }
+.stage :deep(.help) { bottom: 1rem; }
+.busy { position: absolute; top: 1rem; right: 1rem; font-size: 1.3rem; color: var(--av-mute); }
+.err { position: absolute; top: 0; left: 1rem; color: var(--p-red-400); }
+.controls { position: absolute; left: 1rem; right: 3rem; bottom: 0.4rem; display: flex; flex-wrap: wrap; gap: 0 1.25rem; align-items: center; justify-content: center; }
+.scrub { width: 11rem; }
+.side { grid-column: 2; grid-row: 1 / -1; min-height: 0; overflow-y: auto; border-left: 1px solid var(--av-border); }
+.inner { position: relative; }
+.layer { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
+.slot { position: relative; display: flex; align-items: center; padding-right: 0.4rem; border-bottom: 1px solid var(--av-border); }
+.slot.on { background: var(--av-card); }
+.slot.on::after { content: ''; position: absolute; inset: 0; border: 2px solid var(--p-primary-color); pointer-events: none; }
+.open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.9rem; padding: 0.35rem 0.9rem; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.open:focus-visible { outline: 2px solid var(--p-primary-color); outline-offset: -2px; }
+.pic { width: 58px; height: 56px; font-size: 1rem; }
+.what { display: flex; flex-direction: column; min-width: 0; }
+.item { font-weight: 500; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cat { font-size: 0.8rem; color: var(--av-mute); }
+.dice, .off-btn { width: 2.1rem; height: 2.1rem; }
+.dice { color: var(--p-primary-color); }
+.dice.off { color: var(--av-mute); opacity: 0.45; }
+.off-btn:disabled { visibility: hidden; }
+.note { margin: 0; padding: 0.8rem 1rem; font-size: 0.85rem; color: var(--av-soft); background: var(--av-card); border-bottom: 1px solid var(--av-border); }
+.armor { padding: 1rem; }
+.armor h2 { margin: 0 0 0.6rem; font-size: 0.85rem; font-weight: 500; color: var(--av-mute); }
+.pieces { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; margin-bottom: 0.5rem; }
 .mode { width: 100%; }
-.stage { position: relative; flex: 1; display: flex; flex-direction: column; min-width: 0; }
-.canvas { flex: 1; min-height: 0; }
-.busy { position: absolute; top: 1rem; right: 1rem; font-size: 1.5rem; }
-.err { position: absolute; top: 1rem; left: 1rem; color: var(--p-red-400); }
-.controls { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; padding: 0.75rem 1rem; border-top: 1px solid var(--av-border); }
-.controls label { display: flex; align-items: center; gap: 0.5rem; }
-.pose { width: 13rem; }
-.scrub { width: 10rem; }
-.count { margin-left: auto; opacity: 0.6; }
+@media (max-width: 1100px) {
+  .outfit { grid-template-columns: minmax(0, 1fr) 270px; }
+}
 @media (max-width: 768px) {
-  .outfit { flex-direction: column; overflow-y: auto; }
-  .slots { width: 100%; max-height: 40vh; flex-shrink: 0; border-right: 0; border-bottom: 1px solid var(--av-border); }
-  .stage { flex: 1 0 50vh; }
+  .outfit { display: block; overflow-y: auto; }
+  .actions { margin-left: 0; }
+  .stage { height: 52vh; }
+  .side { overflow: visible; border-left: 0; }
 }
 </style>

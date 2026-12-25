@@ -257,13 +257,13 @@ describe('ExportButton', () => {
     return out
   }
 
-  it('is disabled without items and labels the count', async () => {
+  it('is disabled without items and says how many items it is about', async () => {
     const empty = await mountApp(ExportButton, { props: { provider: fakeProvider(), items: [], name: 'x' } })
     expect(empty.wrapper.find('button').attributes('disabled')).toBeDefined()
     expect(empty.wrapper.text()).toContain('Export')
     empty.wrapper.unmount()
     const some = await mountApp(ExportButton, { props: { provider: fakeProvider(), items: ITEMS.slice(0, 2), name: 'x' } })
-    expect(some.wrapper.text()).toContain('Export (2)')
+    expect(some.wrapper.text()).toBe('Export')
   })
 
   it('zips every item under category/name, stores images uncompressed and downloads', async () => {
@@ -272,6 +272,7 @@ describe('ExportButton', () => {
     const items = [ITEMS[0]!, ITEMS[1]!, { ...ITEMS[0]!, id: 'm2' }]
     const { wrapper } = await mountApp(ExportButton, { props: { provider, items, name: 'My Hats!' } })
     await wrapper.find('button').trigger('click')
+    press($('.go'))
     await vi.waitFor(() => expect(out).toHaveLength(1), { timeout: 3000 })
     expect(out[0]!.name).toBe('my_hats.zip')
     const files = unzipSync(new Uint8Array(await out[0]!.blob.arrayBuffer()))
@@ -290,26 +291,29 @@ describe('ExportButton', () => {
     })
     const { wrapper } = await mountApp(ExportButton, { props: { provider, items: ITEMS.slice(0, 2), name: 'x' } })
     await wrapper.find('button').trigger('click')
+    press($('.go'))
     await vi.waitFor(() => expect(out).toHaveLength(1), { timeout: 3000 })
     await settle()
     expect($('.failed summary')!.textContent).toBe('1 item failed')
     expect($('.failed')!.textContent).toContain('Image One: Error: nope')
   })
 
-  it('big exports ask first and can be cancelled', async () => {
+  it('lists what it will download first and can be cancelled', async () => {
     const provider = fakeProvider()
     provider.estimateSize = vi.fn(() => 200e6)
     const { wrapper } = await mountApp(ExportButton, { props: { provider, items: ITEMS.slice(0, 1), name: 'x' } })
     await wrapper.find('button').trigger('click')
     await settle()
-    expect($('.p-dialog')!.textContent).toContain('1 items, about 190.73 MB of source files.')
+    expect($('.p-dialog-title')!.textContent).toBe('Export 1 item')
+    expect($('.p-dialog')!.textContent).toContain('Model One')
+    expect($('.go')!.textContent).toBe('Export 190.73 MB')
     expect(provider.sourceFiles).not.toHaveBeenCalled()
     press(byText('Cancel', 'button'))
     await settle()
     expect($('.p-dialog')).toBeNull()
     await wrapper.find('button').trigger('click')
     await settle()
-    press(byText('Export', '.p-dialog button'))
+    press($('.go'))
     await settle()
     expect(provider.sourceFiles).toHaveBeenCalled()
   })

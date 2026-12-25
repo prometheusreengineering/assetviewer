@@ -13,9 +13,9 @@ defineProps<{ cols: number; view: 'grid' | 'list' }>()
 
 <style scoped>
 /* Laid out like the grid and list that take its place. */
-.wait { flex: 1; min-height: 0; overflow: hidden; }
-.cards { display: grid; gap: 12px; padding: 16px; }
-.blank { background: var(--av-card); border: 1px solid var(--av-border); border-radius: 10px; padding-bottom: 2.25rem; }
+.wait { grid-column: 1; grid-row: 2; min-height: 0; overflow: hidden; }
+.cards { display: grid; }
+.blank { padding-bottom: 3.1rem; border-right: 1px solid var(--av-border); border-bottom: 1px solid var(--av-border); }
 .blank div { aspect-ratio: 1; }
 .line { height: 2.4rem; margin: 0 1rem; border-bottom: 1px solid var(--av-border); }
 </style>
