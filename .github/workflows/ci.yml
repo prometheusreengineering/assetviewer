@@ -27,6 +27,7 @@ on:
       - .envrc
       - .github/release-notes/**
       - .github/workflows/release.yml
+      - .github/workflows/update-indexes.yml
   pull_request:
     paths-ignore: *unaffected
   # Lunar Client and Dawn Client change their CDNs with no change here, and the live tests read them: test daily too.

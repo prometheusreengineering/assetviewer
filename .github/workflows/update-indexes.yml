@@ -1,0 +1,99 @@
+name: Update indexes
+
+# Every night: when Lunar Client has new asset indexes (scripts/update-indexes.mjs),
+#   1. put them into the latest release, type check and test that (every test, the live ones included), so indexes the
+#      viewer can't handle deploy nothing,
+#   2. deploy it to https://assetviewer.prometheusreengineer.ing,
+#   3. commit the new indexes to main.
+# It deploys the latest release, not main: work on main that isn't released yet stays unreleased. main is updated last,
+# so a night that fails is tried again the next one. Dawn Client's index has a fixed URL and is read on every visit.
+#
+# Indexes committed to main by hand are not deployed by this: that takes a release.
+
+on:
+  schedule:
+    - cron: "41 3 * * *" # before CI's daily run, which then tests the updated main
+  workflow_dispatch:
+
+# Shared with release.yml: never two deploys at once.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write # the commit to main
+
+defaults:
+  run:
+    shell: bash # with pipefail
+
+jobs:
+  update:
+    if: github.repository == 'prometheusreengineering/assetviewer'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          fetch-depth: 0 # the release tags
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - name: Look for new indexes
+        id: indexes
+        run: |
+          node scripts/update-indexes.mjs | tee "$RUNNER_TEMP/indexes.txt"
+          cat "$RUNNER_TEMP/indexes.txt" >> "$GITHUB_STEP_SUMMARY"
+          if git diff --quiet -- src/config.ts; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -q -m 'feat: update the Lunar Client indexes' -m "$(head -n 1 "$RUNNER_TEMP/indexes.txt")" -- src/config.ts
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          tag=$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*')
+          git switch -q --detach "$tag"
+          if [ ! -f scripts/update-indexes.mjs ]; then
+            echo "::error::The latest release, $tag, is older than scripts/update-indexes.mjs: release main once first."
+            exit 1
+          fi
+          node scripts/update-indexes.mjs
+          echo "Deploying $tag with these indexes." >> "$GITHUB_STEP_SUMMARY"
+      - if: steps.indexes.outputs.commit
+        run: npm ci
+      - name: Install Chromium for the browser tests
+        if: steps.indexes.outputs.commit
+        run: npx playwright install --with-deps chromium
+      - name: Type check
+        if: steps.indexes.outputs.commit
+        run: npx vue-tsc -b
+      - name: Every file has a place
+        if: steps.indexes.outputs.commit
+        run: node scripts/coverage.mjs
+      - name: Tests
+        if: steps.indexes.outputs.commit
+        run: npm test
+      - if: steps.indexes.outputs.commit
+        run: npm run build
+        env:
+          PRIMEUI_LICENSE: ${{ secrets.PRIMEUI_LICENSE }}
+      - name: Deploy
+        if: steps.indexes.outputs.commit
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: '4'
+          command: deploy
+      # Pushed with the workflow's own token, so it starts no CI run: the daily one tests it.
+      - name: Commit to main
+        if: steps.indexes.outputs.commit
+        env:
+          COMMIT: ${{ steps.indexes.outputs.commit }}
+          REMOTE: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git
+        run: |
+          git switch -q --force --detach "$COMMIT"
+          git fetch -q "$REMOTE" main
+          git rebase -q FETCH_HEAD
+          git push -q "$REMOTE" HEAD:refs/heads/main
