@@ -79,7 +79,7 @@ describe('CollectionPicker', () => {
     await settle()
     expect(c.has(a.id, 'x')).toBe(true)
     expect(names()).toEqual(['Beta', 'Favorites', 'Alpha'])
-    const q = $<HTMLInputElement>('.panel input[type="text"], .panel input:not([type])')!
+    const q = $<HTMLInputElement>('.panel input[type="search"]')!
     q.value = 'fav'
     q.dispatchEvent(new Event('input'))
     await nextTick()

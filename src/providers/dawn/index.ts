@@ -20,7 +20,7 @@ import { DAWN_CATEGORIES, DAWN_RESOURCES, EMOTE_BONES, EMOTES, dawnUrl, loadDawn
 export { normalizeAnims }
 export const EVERYTHING = 'everything'
 export const OUTFIT = 'outfit'
-const KIND_LABELS: Record<string, string> = { geo: 'Model', variant: 'Colour variant', cloak: 'Cloak', shield: 'Flat shield', trim: 'Armor trim', emote: 'Emote', image: 'Image', file: 'File' }
+const KIND_LABELS: Record<string, string> = { geo: 'Model', variant: 'Color variant', cloak: 'Cloak', shield: 'Flat shield', trim: 'Armor trim', emote: 'Emote', image: 'Image', file: 'File' }
 // Dawn uses no custom Molang functions (only math.* and q.anim_time).
 const NO_LIB: FnLib = new Map()
 

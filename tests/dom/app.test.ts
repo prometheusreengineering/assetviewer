@@ -264,7 +264,7 @@ describe('category grid', () => {
     press(byText('View', '.toolbar button'))
     await settle(10)
     expect($('.zoom')).toBeTruthy()
-    press($$('.p-selectbutton .p-togglebutton')[1]!)
+    press(byText('List view', 'button'))
     await settle()
     expect(localStorage.getItem('assetviewer.view')).toBe('list')
     expect($$('.list .row:not(.head)')).toHaveLength(3)

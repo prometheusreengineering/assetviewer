@@ -55,12 +55,12 @@ const shown = computed(() => props.items.slice(rows.first.value, rows.last.value
 
 <style scoped>
 .list { padding: 0 1rem 1rem; }
-.row { display: grid; grid-template-columns: 2rem minmax(0, 3fr) minmax(0, 1.5fr) 5rem 5rem 7rem; gap: 0.75rem; align-items: center; height: 2.4rem; padding: 0 0.5rem; border-bottom: 1px solid var(--av-border); cursor: pointer; font-size: 0.9rem; contain: strict; }
+.row { display: grid; grid-template-columns: 2rem minmax(0, 3fr) minmax(0, 1.5fr) 5rem 5rem 7rem; gap: 0.75rem; align-items: center; height: 2.4rem; padding: 0 0.5rem; border-bottom: 1px solid var(--av-border); cursor: pointer; font-size: var(--t-md); contain: strict; }
 .row:not(.head):hover, .row.opened { background: var(--av-card); }
 .row.opened { box-shadow: inset 2px 0 var(--p-primary-color); }
-.row.head { position: sticky; top: 0; z-index: 1; background: var(--av-bg); cursor: default; font-size: 0.8rem; color: var(--av-mute); contain: none; }
+.row.head { position: sticky; top: 0; z-index: 1; background: var(--av-bg); cursor: default; font-size: var(--t-sm); color: var(--av-mute); contain: none; }
 .clients .row { grid-template-columns: 1.5rem minmax(0, 1fr) 7rem 6rem 2.5rem 2.8rem 5rem; }
-.worn { flex: none; margin-left: 0.6rem; font-size: 0.8rem; color: var(--p-primary-color); }
+.worn { flex: none; margin-left: 0.6rem; font-size: var(--t-sm); color: var(--p-primary-color); }
 .row > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row .name { display: flex; }
 .text { overflow: hidden; text-overflow: ellipsis; }

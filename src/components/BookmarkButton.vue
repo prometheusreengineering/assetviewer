@@ -17,9 +17,9 @@ const n = computed(() => useCollections(props.provider).of(props.itemId).length)
 </template>
 
 <style scoped>
-.mark:not(.btn) { display: inline-flex; align-items: center; justify-content: center; gap: 0.3rem; min-width: 2rem; height: 2rem; padding: 0 0.5rem; border: 0; border-radius: 8px; background: none; color: var(--av-soft); font: inherit; cursor: pointer; }
+.mark:not(.btn) { display: inline-flex; align-items: center; justify-content: center; gap: 0.3rem; min-width: 2rem; height: 2rem; padding: 0 0.5rem; border: 0; border-radius: var(--r-sm); background: none; color: var(--av-soft); font: inherit; cursor: pointer; }
 .mark:not(.btn):hover { background: var(--av-hover); }
 .mark:focus-visible { outline: 2px solid var(--p-primary-color); outline-offset: 1px; }
 .mark.has .pi:not(.chev) { color: var(--p-primary-color); }
-.n { font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+.n { font-size: var(--t-xs); font-variant-numeric: tabular-nums; }
 </style>

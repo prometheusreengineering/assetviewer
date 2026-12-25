@@ -128,11 +128,11 @@ provideMinis(list, layer)
 .what { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .item { font-weight: 500; }
 .item, .what .dim { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dim { color: var(--av-mute); font-size: 0.85rem; }
+.dim { color: var(--av-mute); font-size: var(--t-sm); }
 .more { padding: 0.6rem 0; }
 .body { display: flex; flex-direction: column; gap: 0.75rem; margin-top: 1rem; }
 .progress { height: 6px; }
 p { margin: 0; }
 .err { color: var(--p-red-400); }
-.failed { font-size: 0.8rem; max-height: 10rem; overflow: auto; }
+.failed { font-size: var(--t-sm); max-height: 10rem; overflow: auto; }
 </style>

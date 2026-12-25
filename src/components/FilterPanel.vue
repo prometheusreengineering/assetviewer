@@ -196,41 +196,36 @@ const unsort = (key: string) => (sorts.value = sorts.value.filter((s) => s.field
 .filters { display: grid; grid-template-columns: 16rem minmax(0, 1fr) 18rem; height: min(22rem, 50vh); }
 .col { min-width: 0; min-height: 0; display: flex; flex-direction: column; border-right: 1px solid var(--av-border); }
 .col:last-child { border-right: 0; }
-h2 { margin: 0; padding: 0.8rem 1rem 0.4rem; font-size: 0.8rem; font-weight: 450; color: var(--av-mute); }
+h2 { margin: 0; padding: 0.8rem 1rem 0.4rem; font-size: var(--t-sm); font-weight: 450; color: var(--av-mute); }
 .list { flex: 1; min-height: 0; overflow-y: auto; padding: 0 0.5rem 0.6rem; }
-h3 { margin: 0.7rem 0 0.2rem; padding: 0 0.5rem; font-size: 0.75rem; font-weight: 450; color: var(--av-mute); overflow-wrap: anywhere; }
-.in.seek { flex: none; width: auto; height: 2.1rem; margin: 0 1rem 0.4rem; font-size: 0.85rem; }
+h3 { margin: 0.7rem 0 0.2rem; padding: 0 0.5rem; font-size: var(--t-xs); font-weight: 450; color: var(--av-mute); overflow-wrap: anywhere; }
+.in.seek { flex: none; width: auto; height: var(--h-sm); margin: 0 1rem 0.4rem; border-radius: var(--r-sm); }
 .hint { margin: 0 0 0.7rem; }
 .edit .list { padding: 0.2rem 1rem 0.9rem; }
-.line { display: flex; align-items: center; gap: 0.5rem; width: 100%; min-height: 2rem; padding: 0 0.5rem; border: 0; border-radius: 9px; background: none; color: var(--av-soft); font: inherit; font-size: 0.875rem; text-align: left; cursor: pointer; }
+.line { display: flex; align-items: center; gap: 0.5rem; width: 100%; min-height: 2rem; padding: 0 0.5rem; border: 0; border-radius: var(--r-sm); background: none; color: var(--av-soft); font: inherit; font-size: var(--t-md); text-align: left; cursor: pointer; }
 .line:hover { background: var(--av-card); }
 .line.on { background: var(--av-hover); color: var(--av-text); }
 .what { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mark { flex: none; min-width: 1.2rem; padding: 0 0.3rem; border-radius: 6px; background: var(--p-primary-color); color: var(--p-primary-contrast-color); font-size: 0.72rem; font-weight: 500; line-height: 1.2rem; text-align: center; }
+.mark { flex: none; min-width: 1.2rem; padding: 0 0.3rem; border-radius: 6px; background: var(--p-primary-color); color: var(--p-primary-contrast-color); font-size: var(--t-xs); font-weight: 500; line-height: 1.2rem; text-align: center; }
 .sort { padding: 0; }
-.turn { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.5rem; min-height: 2rem; padding: 0 0.5rem; border: 0; border-radius: 9px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.dir { flex: none; font-size: 0.8rem; color: var(--p-primary-color); }
-.drop { flex: none; width: 2rem; height: 2rem; border: 0; border-radius: 9px; background: none; color: var(--av-mute); cursor: pointer; }
+.turn { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.5rem; min-height: 2rem; padding: 0 0.5rem; border: 0; border-radius: var(--r-sm); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.dir { flex: none; font-size: var(--t-sm); color: var(--p-primary-color); }
+.drop { flex: none; width: 2rem; height: 2rem; border: 0; border-radius: var(--r-sm); background: none; color: var(--av-mute); cursor: pointer; }
 .drop:hover { color: var(--av-text); }
 .drop .pi { font-size: 0.7rem; }
 .cond { display: flex; flex-direction: column; gap: 0.7rem; }
 .cond + .cond { margin-top: 0.9rem; padding-top: 0.9rem; border-top: 1px solid var(--av-border); }
 .head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
-/* One control with a pressed part. */
-.seg { display: inline-flex; flex-wrap: wrap; align-self: flex-start; padding: 3px; border-radius: 11px; background: var(--av-card); }
-.seg button { min-width: 2.2rem; height: 1.9rem; padding: 0 0.75rem; border: 0; border-radius: 8px; background: none; color: var(--av-mute); font: inherit; font-size: 0.85rem; cursor: pointer; }
-.seg button:hover { color: var(--av-text); }
-.seg button[aria-pressed='true'] { background: var(--av-border); color: var(--av-text); font-weight: 500; }
-.in { width: 100%; max-width: 26rem; height: 2.4rem; padding: 0 0.85rem; border: 0; border-radius: 11px; background: var(--av-card); color: var(--av-text); font: inherit; font-size: 0.9rem; }
+.in { width: 100%; max-width: 26rem; height: var(--h); padding: 0 0.8rem; border: 0; border-radius: var(--r); background: var(--av-card); color: var(--av-text); font: inherit; font-size: var(--t-md); }
 .in::placeholder { color: var(--av-mute); }
 .range { display: flex; align-items: center; gap: 0.6rem; }
 .range .in { flex: 0 1 11rem; min-width: 0; }
-.range span, .more { color: var(--av-mute); font-size: 0.85rem; }
+.range span, .more { color: var(--av-mute); font-size: var(--t-sm); }
 .opts { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
-.opt { max-width: 100%; min-height: 1.9rem; padding: 0.2rem 0.75rem; border: 0; border-radius: 9px; background: var(--av-card); color: var(--av-soft); font: inherit; font-size: 0.85rem; overflow-wrap: anywhere; text-align: left; cursor: pointer; }
+.opt { max-width: 100%; min-height: var(--h-sm); padding: 0.2rem 0.75rem; border: 0; border-radius: var(--r-sm); background: var(--av-card); color: var(--av-soft); font: inherit; font-size: var(--t-md); overflow-wrap: anywhere; text-align: left; cursor: pointer; }
 .opt:hover { background: var(--av-hover); }
 .opt.on { background: var(--p-primary-color); color: var(--p-primary-contrast-color); font-weight: 500; }
-.add { display: inline-flex; align-items: center; gap: 0.5rem; margin-top: 0.7rem; padding: 0.3rem 0; border: 0; background: none; color: var(--av-mute); font: inherit; font-size: 0.85rem; cursor: pointer; }
+.add { display: inline-flex; align-items: center; gap: 0.5rem; min-height: var(--h-sm); margin-top: 0.4rem; padding: 0; border: 0; background: none; color: var(--av-mute); font: inherit; font-size: var(--t-md); cursor: pointer; }
 .add:hover { color: var(--av-text); }
 .add .pi { font-size: 0.7rem; }
 button:focus-visible, .in:focus-visible { outline: 2px solid var(--p-primary-color); outline-offset: -2px; }

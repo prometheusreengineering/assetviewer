@@ -227,28 +227,28 @@ const columns = computed(() => ({ gridTemplateColumns: `var(--first) repeat(${pr
 <style scoped>
 .compare { display: flex; flex-direction: column; background: var(--av-bg); --first: 9rem; }
 .top { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.25rem; padding: 0.75rem 1rem; border-bottom: 1px solid var(--av-border); }
-h1 { margin: 0; font-size: 1.5rem; font-weight: 500; }
-h1 small { font-size: 0.9rem; font-weight: 450; color: var(--av-mute); }
+h1 { margin: 0; font-size: var(--t-xl); font-weight: 500; }
+h1 small { font-size: var(--t-md); font-weight: 450; color: var(--av-mute); }
 .toggles { display: flex; flex-wrap: wrap; gap: 0 1.25rem; margin-left: auto; }
 .scroll { flex: 1; min-height: 0; overflow: auto; }
 .line { display: grid; border-bottom: 1px solid var(--av-border); }
 .line > * + * { border-left: 1px solid var(--av-border); }
-.hint { align-self: end; margin: 0; padding: 1rem; font-size: 0.8rem; color: var(--av-mute); }
+.hint { align-self: end; margin: 0; padding: 1rem; font-size: var(--t-sm); color: var(--av-mute); }
 .stage { position: relative; display: grid; height: 44vh; }
 .stage > :deep(canvas) { z-index: 1; cursor: grab; touch-action: none; }
 .pane { position: relative; overflow: hidden; display: grid; place-items: center; min-width: 0; }
 .pane + .pane { border-left: 1px solid var(--av-border); }
 .pane :deep(img) { max-width: 100%; max-height: 100%; }
 .busy { position: absolute; font-size: 1.5rem; color: var(--av-mute); }
-.err { position: absolute; color: var(--p-red-400); padding: 1rem; font-size: 0.85rem; }
+.err { position: absolute; color: var(--p-red-400); padding: 1rem; font-size: var(--t-sm); }
 .file .pi { font-size: 3rem; color: var(--av-mute); }
 .head { padding: 1.1rem 1rem; min-width: 0; }
-.label { margin: 0 0 0.75rem; font-size: 1.25rem; font-weight: 500; overflow-wrap: anywhere; }
+.label { margin: 0 0 0.75rem; font-size: var(--t-lg); font-weight: 500; overflow-wrap: anywhere; }
 .acts { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.key, .val { padding: 0.7rem 1rem; font-size: 0.875rem; overflow-wrap: anywhere; color: var(--av-mute); min-width: 0; }
+.key, .val { padding: 0.7rem 1rem; font-size: var(--t-md); overflow-wrap: anywhere; color: var(--av-mute); min-width: 0; }
 .differs { background: var(--av-card); }
 .differs .val { color: var(--av-text); }
-.legend { margin: 0; padding: 1rem; font-size: 0.8rem; color: var(--av-mute); }
+.legend { margin: 0; padding: 1rem; font-size: var(--t-sm); color: var(--av-mute); }
 @media (max-width: 768px) {
   .compare { --first: 6rem; }
   .toggles { margin-left: 0; }

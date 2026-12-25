@@ -91,7 +91,7 @@ function reset() {
     />
     <div class="find">
       <strong>{{ label }}</strong>
-      <label class="search"><i class="pi pi-search" /><input v-model="query" type="search" :placeholder="`Search ${all.length.toLocaleString()}`" :aria-label="`Search ${label}`" /></label>
+      <label class="entry small search"><i class="pi pi-search" /><input v-model="query" type="search" :placeholder="`Search ${all.length.toLocaleString()}`" :aria-label="`Search ${label}`" /></label>
     </div>
     <CardGrid :key="category" class="cards" :provider="provider" :items="items" :cols="cols" :opened="worn" plain @open="(it) => $emit('pick', it)" />
     <p v-if="!items.length" class="none">Nothing matches.</p>
@@ -109,10 +109,7 @@ function reset() {
 .grip:focus-visible { outline: 0; }
 .find { display: flex; align-items: center; gap: 1rem; padding: 0.4rem 1rem; border-bottom: 1px solid var(--av-border); }
 .find strong { font-weight: 500; }
-.search { display: flex; align-items: center; gap: 0.6rem; flex: 0 1 16rem; height: 2.1rem; padding: 0 0.7rem; margin-left: auto; border-radius: 9px; background: var(--av-card); }
-.search:focus-within { outline: 2px solid var(--p-primary-color); }
-.search .pi { font-size: 0.8rem; color: var(--av-mute); }
-.search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; font-size: 0.85rem; }
+.search { flex: 0 1 16rem; margin-left: auto; }
 .cards { flex: 1; }
 .none { position: absolute; inset: 5rem 0 auto; margin: 0; text-align: center; color: var(--av-mute); }
 /* On a phone the page scrolls past it instead. */

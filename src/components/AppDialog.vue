@@ -57,11 +57,11 @@ function close(ok: boolean) {
 
 <style scoped>
 .btn { min-width: 6rem; }
-.title { font-weight: 600; font-size: 1.1rem; gap: 0.6rem; }
+.title { font-weight: 500; font-size: var(--t-lg); gap: 0.6rem; }
 .title .pi { color: var(--p-primary-color); }
 .title .pi.warn { color: var(--p-amber-400); }
 .title .pi.danger { color: var(--p-red-400); }
 .body { display: flex; flex-direction: column; gap: 0.9rem; }
-.msg { margin: 0; line-height: 1.55; opacity: 0.85; white-space: pre-line; }
-.remember { display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.9rem; opacity: 0.85; cursor: pointer; }
+.msg { margin: 0; line-height: 1.55; color: var(--av-soft); white-space: pre-line; }
+.remember { display: inline-flex; align-items: center; gap: 0.5rem; font-size: var(--t-md); color: var(--av-soft); cursor: pointer; }
 </style>
