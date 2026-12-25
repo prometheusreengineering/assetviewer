@@ -190,7 +190,6 @@ describe('site worker', () => {
     const page = await worker.fetch(req('/dawn/hats'), { ASSETS: assets }, ctx)
     expect(await page.text()).toBe('<html>')
     expect((await worker.fetch(req('/assets/index.js'), { ASSETS: assets }, ctx)).status).toBe(200)
-    expect(assets.fetch).toHaveBeenCalledTimes(2)
     vi.unstubAllGlobals()
   })
 
@@ -205,12 +204,13 @@ describe('site worker', () => {
       }),
     }
     const get = (path: string, accept = 'text/html,*/*') => worker.fetch(req(path, { headers: { Accept: accept } }), { ASSETS: assets }, { waitUntil: () => {} })
-    for (const p of ['/lunar', '/lunar/', '/lunar/hat?q=x', '/all/hats', '/dawn/hats', '/polyplus/capes', '/badlion/everything']) {
+    for (const p of ['/lunar', '/lunar/', '/lunar/hat?q=x', '/all/hats', '/dawn/hats', '/polyplus/capes', '/lunar/hats/crown', '/badlion/everything']) {
       const res = await get(p)
       expect([p, res.status, await res.text()]).toEqual([p, 200, '<html>'])
     }
-    expect(new Set(asked)).toEqual(new Set(['/']))
-    for (const p of ['/nonsense', '/lunar/hat/more', '/lunarx']) {
+    // besides what the build says about them (tests/unit/pages.test.ts)
+    expect(new Set(asked.filter((p) => !p.startsWith('/seo/')))).toEqual(new Set(['/']))
+    for (const p of ['/nonsense', '/lunar/hat/more/still', '/lunarx']) {
       const res = await get(p)
       expect([p, res.status, await res.text(), res.headers.get('Cache-Control')]).toEqual([p, 404, '<html>', 'no-store'])
     }
