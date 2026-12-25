@@ -26,7 +26,7 @@ const LOOKS = {
   lunar: { wings: 'Air Wings', hats: 'Royal Crown' },
   dawn: { wings: 'Fall 2025 Frozen Leaf Wing', hats: 'Frost Monarch Helmet' },
   polyplus: { wings: 'High Tech Wings', hats: 'Clockwork Hat' },
-  laby: { wings: 'Archangel Wings', hats: 'Bunny Ears' },
+  laby: { wings: 'Archangel Wings', hats: 'Nutcracker Hat' },
 }
 /** The details worth telling outside the viewer. */
 const FACTS = ['Released', 'Collection', 'Themes', 'Colors', 'Position', 'Attached to', 'Duration', 'Animated', 'Animated model', 'Animated texture', 'Variants', 'Author']
