@@ -16,7 +16,7 @@ export interface EdgeCache {
   put(req: Request, res: Response): Promise<void>
 }
 
-type WaitUntil = (p: Promise<unknown>) => void
+export type WaitUntil = (p: Promise<unknown>) => void
 
 function decodedPath(pathname: string): string | undefined {
   try {
@@ -31,7 +31,7 @@ function decodedPath(pathname: string): string | undefined {
  * This runs on the site's own origin, so nothing of the upstream response decides how a browser treats it: the type
  * comes from our list (a page Dawn might host can't run here), and cookies and other headers stay behind.
  */
-function ownHeaders(res: Response, path: string, cacheControl: string): Response {
+export function ownHeaders(res: Response, path: string, cacheControl: string): Response {
   const headers = new Headers({
     'Content-Type': CONTENT_TYPES[path.split('.').pop()!.toLowerCase()] ?? 'application/octet-stream',
     'Cache-Control': cacheControl,
@@ -48,7 +48,7 @@ function ownHeaders(res: Response, path: string, cacheControl: string): Response
   return new Response(res.body, { status: res.status, headers })
 }
 
-function store(key: Request, res: Response, cache: EdgeCache | undefined, waitUntil: WaitUntil | undefined): Promise<void> | undefined {
+export function store(key: Request, res: Response, cache: EdgeCache | undefined, waitUntil: WaitUntil | undefined): Promise<void> | undefined {
   if (!cache || res.status !== 200) return
   const put = cache.put(key, res.clone())
   if (!waitUntil) return put
