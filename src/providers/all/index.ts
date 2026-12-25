@@ -175,9 +175,9 @@ export const allProvider: CosmeticProvider = {
     const o = origin(item)
     return { Provider: o.provider.name, ...o.provider.info?.(o.item) }
   },
-  source: async (item) => {
+  source: async (item, opts) => {
     const o = origin(item)
-    return (await o.provider.source?.(o.item)) ?? []
+    return (await o.provider.source?.(o.item, opts)) ?? []
   },
   repeats: (item) => {
     const o = origin(item)

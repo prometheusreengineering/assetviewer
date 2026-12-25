@@ -14,7 +14,7 @@ const FIELDS: FieldDef[] = [
 ]
 
 /** FilterBar with its three v-models in a host component. */
-async function mountBar(init: { rules?: Rule[]; sorts?: SortKey[]; search?: string; measuring?: { done: number; total: number } } = {}) {
+async function mountBar(init: { fields?: FieldDef[]; onLook?: (f?: string) => void; rules?: Rule[]; sorts?: SortKey[]; search?: string; measuring?: { done: number; total: number } } = {}) {
   const search = ref(init.search ?? '')
   const rules = ref<Rule[]>(init.rules ?? [])
   const sorts = ref<SortKey[]>(init.sorts ?? [])
@@ -23,7 +23,8 @@ async function mountBar(init: { rules?: Rule[]; sorts?: SortKey[]; search?: stri
       h(
         FilterBar,
         {
-          fields: FIELDS,
+          fields: init.fields ?? FIELDS,
+          onLook: init.onLook,
           measuring: init.measuring,
           search: search.value,
           'onUpdate:search': (v: string) => (search.value = v),
@@ -227,6 +228,27 @@ describe('FilterBar', () => {
     $('.filters')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await settle()
     expect($('.filters')).toBeNull()
+    wrapper.unmount()
+  })
+
+  it('many fields: headings, a search, and what is in use at the top', async () => {
+    const looks: (string | undefined)[] = []
+    const more: FieldDef[] = Array.from({ length: 12 }, (_, i) => ({ key: `l|Catalog|D${i}`, label: `Detail ${i}`, type: 'text', group: 'Catalog' }))
+    const { wrapper } = await mountBar({ fields: [...FIELDS, ...more], rules: [{ id: 1, field: 'l|Catalog|D7', op: 'contains', value: 'x' }], onLook: (f) => looks.push(f) })
+    await openPanel()
+    const names = () => $$('.by .what').map((e) => e.textContent)
+    expect($$('.by h3').map((e) => e.textContent)).toEqual(['Catalog'])
+    expect(names().indexOf('Detail 7')).toBeLessThan(names().indexOf('Detail 0'))
+    await wrapper.find('.by .seek').setValue('catalog 11')
+    expect(names()).toEqual(['Detail 11'])
+    press($('.by .line'))
+    await settle()
+    expect(looks.at(-1)).toBe('l|Catalog|D11')
+    await wrapper.find('.by .seek').setValue('nope')
+    expect($('.by .list')!.textContent).toContain('Nothing matches')
+    press(byText('Filter and sort', 'button'))
+    await settle()
+    expect(looks.at(-1)).toBeUndefined()
     wrapper.unmount()
   })
 

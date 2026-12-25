@@ -1,4 +1,4 @@
-import type { CosmeticItem, FieldDef, FieldType } from './providers/types'
+import type { CosmeticItem, FieldDef, FieldType, FieldValue } from './providers/types'
 
 export type Op = 'contains' | 'notcontains' | 'equals' | 'starts' | 'eq' | 'ne' | 'gt' | 'ge' | 'lt' | 'le' | 'between' | 'any' | 'all' | 'none' | 'is'
 
@@ -47,7 +47,9 @@ export const OPS: Record<FieldType, { op: Op; label: string }[]> = {
   bool: [{ op: 'is', label: 'is' }],
 }
 
-export const valueOf = (item: CosmeticItem, key: string) => (key === 'name' ? item.name : item.fields[key])
+/** What was read of the items' details, by field key (see detailFields.ts). */
+export const detailValues = new WeakMap<CosmeticItem, Map<string, FieldValue>>()
+export const valueOf = (item: CosmeticItem, key: string) => (key === 'name' ? item.name : item.fields[key] ?? detailValues.get(item)?.get(key))
 export const toArray = (v: unknown): string[] => (Array.isArray(v) ? v : v === undefined || v === null || v === '' ? [] : [String(v)])
 const DAY = 86_400_000
 
@@ -65,6 +67,8 @@ export const byName = (a: CosmeticItem, b: CosmeticItem) => collator.compare(a.n
 
 export function matches(item: CosmeticItem, rule: Rule, type: FieldType): boolean {
   const v = valueOf(item, rule.field)
+  // A field turns from text into a list once all its values are known; what was typed before still means the same.
+  if (type === 'multi' && typeof rule.value === 'string' && OPS.text.some((o) => o.op === rule.op)) type = 'text'
   switch (type) {
     case 'bool':
       return (v === true) === !!rule.value
@@ -188,11 +192,18 @@ export function decodeRules(s: string): Rule[] {
   }
 }
 
+function unescape(s: string) {
+  try {
+    return decodeURIComponent(s)
+  } catch {
+    return s
+  }
+}
 /** Sorts as `field:asc,field:desc`. */
-export const encodeSorts = (sorts: SortKey[]) => sorts.map((s) => `${s.field}:${s.dir}`).join(',')
+export const encodeSorts = (sorts: SortKey[]) => sorts.map((s) => `${s.field.replace(/[%:,]/g, encodeURIComponent)}:${s.dir}`).join(',')
 export const decodeSorts = (s: string): SortKey[] =>
   s
     .split(',')
     .map((p) => p.split(':'))
     .filter(([f, d]) => f && (d === 'asc' || d === 'desc'))
-    .map(([field, dir]) => ({ field: field!, dir: dir as SortKey['dir'] }))
+    .map(([field, dir]) => ({ field: unescape(field!), dir: dir as SortKey['dir'] }))

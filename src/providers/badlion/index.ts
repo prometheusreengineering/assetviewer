@@ -6,6 +6,7 @@ import { lazyStore, pickedFiles, type LocalSetup, type LocalState } from '../loc
 import { lunarHashOf } from '../lunar'
 import { dressPlayer } from '../lunar/dress'
 import { describe } from '../meta'
+import { fileGroup } from '../source'
 import { simpleProvider, urlCache } from '../simple'
 import type { DownloadFile, LoadedModel } from '../types'
 import { BADLION_CATEGORIES, buildBadlionCatalog, COSMETICS_JSON, mergeDumps, MODELS_JSON, ROOT, type BadlionEntry, type RawCosmetic, type RawModels, type RawRegistry } from './catalog'
@@ -203,7 +204,7 @@ const provider = simpleProvider<BadlionEntry>({
   source: (e) => [
     { title: 'Cosmetics catalog', data: { type: e.type, ...e.raw } },
     ...(e.def ? [{ title: 'Model settings', data: e.def }] : []),
-    ...filesOf(e).map((path) => ({ title: path.split('/').pop()!, data: { path, 'Stored size (bytes)': jars?.get(ROOT + path)?.size } })),
+    ...filesOf(e).map((path) => fileGroup(path, { path, 'Stored size (bytes)': jars?.get(ROOT + path)?.size })),
   ],
   repeats: { ID: 'Cosmetic ID', Model: 'Model name', 'Texture frames': 'Animation data · Frames', Chroma: 'Allow chroma' },
   async dress(worn) {

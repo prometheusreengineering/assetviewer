@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { nameOfKey } from '../detailFields'
 import { OPS, toArray, type Rule, type SortKey } from '../filtering'
 import type { FieldDef } from '../providers/types'
 import FilterPanel from './FilterPanel.vue'
 
 // matching: how many items pass the filter.
-const props = defineProps<{ fields: FieldDef[]; matching?: number; measuring?: { done: number; total: number } }>()
+const props = defineProps<{ fields: FieldDef[]; matching?: number; measuring?: { done: number; total: number; what?: string } }>()
+// The field looked at in the open panel; undefined once it is closed.
+const emit = defineEmits<{ look: [field?: string] }>()
 const search = defineModel<string>('search', { required: true })
 const rules = defineModel<Rule[]>('rules', { required: true })
 const sorts = defineModel<SortKey[]>('sorts', { required: true })
@@ -13,6 +16,7 @@ const sorts = defineModel<SortKey[]>('sorts', { required: true })
 const byKey = computed(() => new Map(props.fields.map((f) => [f.key, f])))
 const open = ref(false)
 const field = ref('name')
+watch([open, field], () => emit('look', open.value ? field.value : undefined))
 function edit(key: string) {
   field.value = key
   open.value = true
@@ -26,14 +30,14 @@ function fmt(v: unknown, def: FieldDef): string {
 }
 function describe(r: Rule): string {
   const def = byKey.value.get(r.field)
-  if (!def) return r.field
+  if (!def) return nameOfKey(r.field)
   if (def.type === 'bool') return `${def.label}: ${r.value ? 'yes' : 'no'}`
   const op = OPS[def.type].find((o) => o.op === r.op)?.label ?? r.op
   const v = r.op === 'between' ? `${fmt(r.value, def)} – ${fmt(r.value2, def)}` : fmt(r.value, def)
   return `${def.label} ${op} ${v}`
 }
 
-const sortLabel = (s: SortKey) => `${byKey.value.get(s.field)?.label ?? s.field} ${s.dir === 'asc' ? '↑' : '↓'}`
+const sortLabel = (s: SortKey) => `${byKey.value.get(s.field)?.label ?? nameOfKey(s.field)} ${s.dir === 'asc' ? '↑' : '↓'}`
 const clearAll = () => ((rules.value = []), (sorts.value = []), (search.value = ''))
 </script>
 
@@ -44,7 +48,7 @@ const clearAll = () => ((rules.value = []), (sorts.value = []), (search.value = 
     <button type="button" class="btn sift" :class="{ on: rules.length || sorts.length, lift: open }" :aria-expanded="open" :disabled="!fields.length" @click="open = !open"><i class="pi pi-sliders-h" />Filter and sort<i class="pi pi-chevron-down chev" :class="{ up: open }" /></button>
     <slot />
   </div>
-  <div v-if="rules.length || sorts.length" class="chips">
+  <div v-if="rules.length || sorts.length || (open && measuring)" class="chips">
     <span v-for="r in rules" :key="r.id" class="chip">
       <button type="button" class="lbl" title="Change this filter" @click="edit(r.field)">{{ describe(r) }}</button>
       <button type="button" class="x" :aria-label="`Remove filter: ${describe(r)}`" @click="rules = rules.filter((x) => x.id !== r.id)"><i class="pi pi-times" /></button>
@@ -53,8 +57,8 @@ const clearAll = () => ((rules.value = []), (sorts.value = []), (search.value = 
       <button type="button" class="lbl" title="Change the order" @click="open = true">Sorted by {{ sorts.map(sortLabel).join(', ') }}</button>
       <button type="button" class="x" aria-label="Remove sorting" @click="sorts = []"><i class="pi pi-times" /></button>
     </span>
-    <button type="button" class="clear" @click="clearAll">Clear all</button>
-    <span v-if="measuring && measuring.done < measuring.total" class="meas"><i class="pi pi-spin pi-spinner" /> measuring images {{ measuring.done }}/{{ measuring.total }}</span>
+    <button v-if="rules.length || sorts.length" type="button" class="clear" @click="clearAll">Clear all</button>
+    <span v-if="measuring && measuring.done < measuring.total" class="meas"><i class="pi pi-spin pi-spinner" /> {{ measuring.what ?? 'measuring images' }} {{ measuring.done }}/{{ measuring.total }}</span>
     <span v-else-if="rules.length && matching !== undefined" class="meas matching">{{ matching.toLocaleString() }} {{ matching === 1 ? 'match' : 'matches' }}, shown first</span>
   </div>
   <FilterPanel v-if="open && fields.length" v-model:rules="rules" v-model:sorts="sorts" v-model:field="field" class="panel" :fields="fields" @close="open = false" />

@@ -35,6 +35,8 @@ export interface FieldDef {
   options?: string[]
   /** Measured lazily (see `ensureDimensions`); unknown until then. */
   lazy?: boolean
+  /** Heading it is listed under in the filter panel. */
+  group?: string
 }
 
 export interface DownloadFile {
@@ -116,6 +118,10 @@ export interface ProviderSource {
 export interface SourceGroup {
   title: string
   data: unknown
+  /** What groups like it are called for all items, where the title names a file. */
+  kind?: string
+  /** Only known by reading a file of the item's own. */
+  deep?: boolean
 }
 
 export interface CosmeticProvider {
@@ -169,7 +175,8 @@ export interface CosmeticProvider {
   /** What the viewer has to say about the item: names, measurements and what it worked out from the files. */
   info?(item: CosmeticItem): Record<string, string>
   /** Everything the provider itself says about the item, unabridged and as it came. */
-  source?(item: CosmeticItem): Promise<SourceGroup[]>
+  /** `files: false` leaves out what takes a download per item (the `deep` groups). */
+  source?(item: CosmeticItem, opts?: { files?: boolean }): Promise<SourceGroup[]>
   /** Rows of `info()` that only repeat a row of `source()`: info label -> source label. */
   repeats?(item: CosmeticItem): Record<string, string>
 }

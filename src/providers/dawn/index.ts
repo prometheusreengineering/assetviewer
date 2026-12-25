@@ -13,6 +13,7 @@ import { CAPE_GEO, CAPE_ON_PLAYER, lunarHashOf } from '../lunar'
 import { dressPlayer } from '../lunar/dress'
 import { takeCatalog } from '../catalogs'
 import { describe } from '../meta'
+import { fileGroup, insideGroup } from '../source'
 import type { CategoryDef, CosmeticItem, CosmeticProvider, DownloadFile, FieldDef, IndexedFile, LoadedModel, SourceGroup } from '../types'
 import { DAWN_CATEGORIES, DAWN_RESOURCES, EMOTE_BONES, EMOTES, dawnUrl, loadDawnIndex, type DawnCatalog, type DawnEntry } from './catalog'
 
@@ -309,17 +310,17 @@ export const dawnProvider: CosmeticProvider = {
 
   stats: () => ({ items: catalog!.entries.length, files: catalog!.files.size, indexes: catalog!.indexHash ? [catalog!.indexHash] : [] }),
 
-  source: async (item) => {
+  source: async (item, opts) => {
     const e = byId.get(item.id)
     if (!e) return []
     const paths = sourcePaths(e)
     rawIndex ??= loadDawnIndex()
     rawIndex.catch(() => (rawIndex = undefined))
     const index = await rawIndex
-    const groups: SourceGroup[] = index.filter((f) => paths.includes(f.name)).map((f) => ({ title: f.name.split('/').pop()!, data: f }))
-    if (e.meta) {
+    const groups: SourceGroup[] = index.filter((f) => paths.includes(f.name)).map((f) => fileGroup(f.name, f))
+    if (e.meta && opts?.files !== false) {
       const data: unknown = await fetchJson(e.meta).catch(() => undefined)
-      if (data !== undefined) groups.push({ title: `Inside ${e.meta.split('/').pop()}`, data })
+      if (data !== undefined) groups.push(insideGroup(e.meta, data))
     }
     return groups
   },

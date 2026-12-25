@@ -2,12 +2,12 @@
 // the originals again (they are in the browser's cache by then).
 import { getFileJson, getFileText, getIndexBuffer } from '../../cdn'
 import { LUNAR_INDEXES } from '../../config'
+import { fileGroup, insideGroup } from '../source'
 import type { SourceGroup } from '../types'
 import { PREFIX, type LunarCatalog, type LunarEntry } from './catalog'
 
 type Raw = Record<string, unknown>
 const strip = (r: string) => r.replace(/^lunar:/, '')
-const baseName = (p: string) => p.split('/').pop()!
 
 const once = new Map<string, Promise<unknown>>()
 /** Read and parsed once; a failed read can be tried again. */
@@ -45,14 +45,19 @@ export function referencesIn(v: unknown): string[] {
   return [...keys, ...Object.values(v).flatMap(referencesIn)]
 }
 
-export async function lunarSource(c: LunarCatalog, e: LunarEntry): Promise<SourceGroup[]> {
+/** `files`: also read the item's own small files. */
+export async function lunarSource(c: LunarCatalog, e: LunarEntry, files = true): Promise<SourceGroup[]> {
   const hash = (rel: string) => c.files.get(PREFIX + rel)
   const json = async <T>(rel: string): Promise<T | undefined> => {
     const h = hash(rel)
     return h ? kept(h, () => getFileJson<T>(h)) : undefined
   }
   const groups: SourceGroup[] = []
-  const push = (title: string, data: unknown) => data !== undefined && groups.push({ title, data })
+  const push = (title: string, data: unknown, kind?: string) => data !== undefined && groups.push({ title, data, ...(kind ? { kind } : {}) })
+  /** A list by one of its fields: every item of a page may ask. */
+  const listed = (rel: string, key: (x: Raw) => string) =>
+    kept(`by ${hash(rel)}`, async () => new Map(((await json<Raw[]>(rel)) ?? []).map((x) => [key(x), x])))
+  const file = (x: Raw) => strip(String(x.resource))
   const particles = async (name: unknown) => {
     if (typeof name === 'string' && name) push('Particle effect', (await json<Raw>('particles/configuration.json'))?.[name])
   }
@@ -64,25 +69,25 @@ export async function lunarSource(c: LunarCatalog, e: LunarEntry): Promise<Sourc
     const more = em?.meshes?.length ? (await json<{ meshes?: Raw }>('emotes/models/entity/default.json'))?.meshes : undefined
     for (const m of em?.meshes ?? []) {
       const def = (c.emotes!.meshes?.[m.name] ?? more?.[m.name]) as { texture?: string } | undefined
-      push(`Prop ${m.name}`, def)
+      push(`Prop ${m.name}`, def, 'Props')
       if (def?.texture) paths.add(strip(def.texture))
     }
     await particles(em?.morph)
   } else {
-    const lists = await Promise.all(['cosmetics.json', 'badges.json', 'sprays.json'].map((f) => json<(Raw & { id: number; resource: string })[]>(f)))
-    const [cosmetics, badges, sprays] = lists
-    const listed = cosmetics?.find((x) => String(x.id) === e.item.id)
-    push('Cosmetics catalog', listed)
-    if (e.item.id.startsWith('res:')) for (const [title, list] of [['Badge list', badges], ['Spray list', sprays]] as const) push(title, list?.find((x) => strip(x.resource) === e.path))
-    else {
+    const cosmetic = (await listed('cosmetics.json', (x) => String(x.id))).get(e.item.id)
+    push('Cosmetics catalog', cosmetic)
+    if (e.item.id.startsWith('res:')) {
+      push('Badge list', (await listed('badges.json', file)).get(e.path))
+      push('Spray list', (await listed('sprays.json', file)).get(e.path))
+    } else {
       const csv = hash('cosmetics/index')
-      const row = csv && (await kept(csv, async () => (await getFileText(csv)).split('\n').map((l) => l.trim().split(',')))).find((r) => r[0] === e.item.id)
+      const row = csv && (await kept(csv, async () => new Map((await getFileText(csv)).split('\n').map((l) => l.trim().split(',')).map((r) => [r[0]!, r])))).get(e.item.id)
       if (row) push('Older catalog', Object.fromEntries(row.map((v, i) => [CSV[i] ?? `Column ${i + 1}`, v])))
       const of = async (file: string, key: string) => (await json<Raw>(`cosmetics/indexes/${file}.json`))?.[key]
       if (e.modelKey) push('Model settings', (await of('hats', e.modelKey)) ?? (await of('bodywear', e.modelKey)))
       push('Particle settings', await of('cosmetic_morphs', e.item.id))
       push('Shader', await of('shader_textures', e.path))
-      await particles(listed?.morph || row?.[1])
+      await particles(cosmetic?.morph || row?.[1])
     }
   }
 
@@ -92,16 +97,18 @@ export async function lunarSource(c: LunarCatalog, e: LunarEntry): Promise<Sourc
   const inside: SourceGroup[] = []
   const read = async (rel: string) => {
     const data = await json<unknown>(rel).catch(() => undefined)
-    if (data !== undefined) inside.push({ title: `Inside ${baseName(rel)}`, data })
+    if (data !== undefined) inside.push(insideGroup(rel, data))
     return data
   }
-  if (e.kind === 'gek') for (const r of referencesIn(await read(e.path))) paths.add(r)
+  const listedPaths = new Set(paths)
+  if (e.kind === 'gek' && files) for (const r of referencesIn(await read(e.path))) paths.add(r)
   const lines = await indexLines()
   for (const rel of paths) {
     const line = lines.get(PREFIX + rel)
     if (!line) continue
     const [, sha1, size, time] = line
-    groups.push({ title: baseName(rel), data: { path: rel, sha1, 'Size (bytes)': size, ...(Number(time) ? { modified: new Date(Number(time) * 1000).toISOString() } : {}) } })
+    groups.push(fileGroup(rel, { path: rel, sha1, 'Size (bytes)': Number(size), ...(Number(time) ? { modified: new Date(Number(time) * 1000).toISOString() } : {}) }, listedPaths.has(rel) ? {} : { deep: true }))
+    if (!files) continue
     if (hash(rel + '.mcmeta')) await read(rel + '.mcmeta')
     if (rel.endsWith('.display.json')) await read(rel)
   }
