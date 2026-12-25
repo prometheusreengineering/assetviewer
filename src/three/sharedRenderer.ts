@@ -93,12 +93,10 @@ export class SharedRenderer {
   private ready = new WeakSet<Slot>()
   private uploaded = new WeakSet<Slot>()
 
-  private corners: boolean
   private interval: number
 
-  /** `corners`: keep the card buttons' corners clear. `interval`: ms between drawings (small pictures need fewer). */
-  constructor({ corners = true, interval = 0 }: { corners?: boolean; interval?: number } = {}) {
-    this.corners = corners
+  /** `interval`: ms between drawings (small pictures need fewer). */
+  constructor({ interval = 0 }: { interval?: number } = {}) {
     this.interval = interval
     this.renderer = this.createRenderer()
     this.grayScene.add(this.grayQuad)
@@ -309,12 +307,6 @@ export class SharedRenderer {
       this.scene.add(obj)
       if (slot.gray) this.renderGray(r, rect.width, rect.height)
       else r.render(this.scene, this.camera)
-      // This canvas sits above the cards, so a model would cover the card's checkbox (top left) and bookmark
-      // (top right): cut those corners out so the buttons show through.
-      for (const [cx, cw] of this.corners ? ([[x, 36], [x + rect.width - 56, 56]] as const) : []) {
-        r.setScissor(cx, y + rect.height - 40, cw, 40)
-        r.clearColor()
-      }
       this.scene.remove(obj)
     }
     if (waiting) this.invalidate()

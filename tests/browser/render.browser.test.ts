@@ -1,5 +1,5 @@
-// Real WebGL in Chromium: the patched material compiles, models draw, and the shared grid renderer cuts its
-// corners out and draws gray slots desaturated.
+// Real WebGL in Chromium: the patched material compiles, models draw, and the shared grid renderer
+// draws gray slots desaturated.
 import { BoxGeometry, Mesh, MeshLambertMaterial, type WebGLRenderer } from 'three'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fitObject } from '../../src/three/fit'
@@ -178,7 +178,7 @@ describe('SharedRenderer', () => {
     expect((sr as unknown as { renderer: WebGLRenderer }).renderer).toBe(r)
   })
 
-  it('draws each slot in its own viewport and keeps the button corners clear', async () => {
+  it('draws each slot in its own viewport, up to its corners', async () => {
     const { sr, a, r, frame } = grid()
     const tick = vi.fn()
     await sr.add({ el: a, object: cube(), tick })
@@ -187,13 +187,13 @@ describe('SharedRenderer', () => {
     expect(shown(r, 100, 100)[3]).toBe(255)
     // the second card is empty
     expect(shown(r, 300, 100)[3]).toBe(0)
-    // top-left 36x40 and top-right 56x40 of the slot are cut out
+    // the cards' buttons lie over the canvas, so nothing is cut out for them
     const big = new Mesh(new BoxGeometry(3, 3, 3), new MeshLambertMaterial({ color: 0xff2020 }))
     await sr.add({ el: a, object: big })
     frame(32)
     expect(shown(r, 100, 100)[3]).toBe(255)
-    expect(shown(r, 10, 10)[3]).toBe(0)
-    expect(shown(r, 190, 10)[3]).toBe(0)
+    expect(shown(r, 10, 10)[3]).toBe(255)
+    expect(shown(r, 190, 10)[3]).toBe(255)
     expect(shown(r, 100, 10)[3]).toBe(255)
   })
 

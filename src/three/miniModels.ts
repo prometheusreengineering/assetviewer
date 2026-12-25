@@ -13,7 +13,7 @@ interface Entry {
 
 /** Small turning models beside text (sidebar, outfit slots, selection): one WebGL context per place that has them. */
 export class MiniModels {
-  private renderer = new SharedRenderer({ corners: false, interval: MINI_FRAME })
+  private renderer = new SharedRenderer({ interval: MINI_FRAME })
   private entries = new Map<HTMLElement, Entry>()
   // One after the other: they are extras and mustn't hold up what the page is for.
   private queue = createQueue(1)
