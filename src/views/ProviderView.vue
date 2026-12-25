@@ -53,7 +53,7 @@ async function load(stale: () => boolean) {
   ready.value = false
   error.value = ''
   if (!provider.value.available) return
-  if (!props.category || props.category === 'all-files') router.replace(`/${props.provider}/everything`)
+  if (!props.category || props.category === 'all-files') router.replace({ path: `/${props.provider}/everything`, query: route.query })
   try {
     const p = await needProvider(props.provider)
     await p.load()
