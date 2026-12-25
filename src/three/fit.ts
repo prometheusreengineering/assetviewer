@@ -1,4 +1,4 @@
-import { Box3, Group, Mesh, Object3D, Vector2, Vector3, type BufferAttribute, type BufferGeometry, type Texture } from 'three'
+import { Box3, Group, Mesh, Object3D, SkinnedMesh, Vector2, Vector3, type BufferAttribute, type BufferGeometry, type Texture } from 'three'
 
 const _box = new Box3()
 const _p = new Vector3()
@@ -98,6 +98,8 @@ export function visibleBox(object: Object3D): Box3 {
   object.traverseVisible((o) => {
     if (!(o instanceof Mesh) || Math.abs(o.matrixWorld.determinant()) < 1e-12) return
     if (opaqueBox(o, box)) return
+    // A skinned mesh is where its bones hold it, not where its geometry says.
+    if (o instanceof SkinnedMesh) return void box.union(_box.setFromObject(o, true))
     o.geometry.computeBoundingBox()
     box.union(_box.copy(o.geometry.boundingBox!).applyMatrix4(o.matrixWorld))
   })
