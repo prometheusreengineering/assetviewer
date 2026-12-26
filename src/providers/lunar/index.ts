@@ -25,8 +25,6 @@ export { COSMETIC_LABELS, enrich, RESOURCE_LABELS } from './labels'
 export const ALL_FILES = 'all-files'
 /** Pseudo category holding every item of every category. */
 export const EVERYTHING = 'everything'
-// Fully covered by the Emotes category (icons, props, body, actions); still listed under All files.
-const HIDDEN_CATEGORIES = new Set(['emote_icons', 'emote_textures', 'emote_data'])
 export const OUTFIT = 'outfit'
 /** How the viewer draws each kind of item (details). */
 const DRAWN: Partial<Record<LunarEntry['kind'], string>> = { gek: 'Its own model', obj: 'A shared hat or body model', wing2d: 'The dragon wing model', cloak: 'The cape model', emote: 'A player' }
@@ -475,7 +473,7 @@ export const lunarProvider: CosmeticProvider = {
       group: 'Cosmetics (3D)',
     }))
     for (const id of RESOURCE_CATEGORIES) {
-      if (!counts.has(id) || HIDDEN_CATEGORIES.has(id)) continue
+      if (!counts.has(id)) continue
       defs.push({ id, count: counts.get(id)!, label: RESOURCE_LABELS[id]![0], icon: RESOURCE_LABELS[id]![1], group: 'Resources (2D)' })
     }
     defs.unshift({ id: OUTFIT, count: counts.get('emotes') ?? 0, label: 'Outfit builder', icon: 'pi-user-edit', group: 'Tools' })

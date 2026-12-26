@@ -2,6 +2,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { loadLunarCatalog, PREFIX, type LunarCatalog } from '../../../src/providers/lunar/catalog'
 import { EVERYTHING, lunarProvider as lp } from '../../../src/providers/lunar'
+import { allCounts } from '../../helpers/counts'
 import { installMemoryCaches } from '../../helpers/memoryCaches'
 
 let cat: LunarCatalog
@@ -26,6 +27,9 @@ describe('live catalog', () => {
     const missing = cat.entries.filter((e) => e.kind !== 'emote' && !cat.files.has(PREFIX + e.path)).map((e) => e.path)
     expect(missing).toEqual([])
     for (const e of cat.entries.filter((x) => x.kind === 'emote')) expect(e.item.thumb).toBe(cat.files.has(PREFIX + e.path) ? 'image' : 'none')
+  })
+  it('counts in every All what the entries below it have', () => {
+    for (const s of allCounts(lp)) expect(s.all, s.section).toBe(s.sum)
   })
   it('ids are unique', () => {
     const ids = cat.entries.map((e) => e.item.id)

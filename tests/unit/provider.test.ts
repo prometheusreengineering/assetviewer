@@ -6,6 +6,7 @@ import { ALL_FILES, CAPE_GEO, CAPE_ON_PLAYER, COSMETIC_LABELS, dragonWingGeo, EV
 import { zipFiles } from '../../src/zip'
 import { visibleBox } from '../../src/three/fit'
 import type { CosmeticItem } from '../../src/providers/types'
+import { allCounts } from '../helpers/counts'
 import { installBitmapStubs } from '../helpers/bitmaps'
 import { installCdn, type FakeCdn } from '../helpers/cdnMock'
 import { CROWN_GEK, LUNAR_FILES, LUNAR_FULL } from '../fixtures/lunar'
@@ -96,18 +97,17 @@ describe('categories', () => {
     expect(all).toMatchObject({ id: EVERYTHING, label: 'All', group: '', count: lp.items(EVERYTHING).length })
     expect(outfit).toMatchObject({ id: OUTFIT, label: 'Outfit builder', group: 'Tools', count: 4 })
   })
-  it('orders cosmetics by the label table, unknown ones last, then visible resource categories', () => {
+  it('orders cosmetics by the label table, unknown ones last, then resource categories', () => {
     const c = cats()
     const cosmetic = c.filter((x) => x.group === 'Cosmetics (3D)').map((x) => x.id)
     expect(cosmetic).toEqual(['hat', 'mask', 'bandanna', 'dragon_wings', 'cloak', 'pet', 'bodywear', 'emotes', 'weird'])
     const res = c.filter((x) => x.group === 'Resources (2D)').map((x) => x.id)
-    expect(res).toEqual(['badges', 'sprays', 'particle_textures', 'particle_data', 'icons', 'misc', 'data'])
+    expect(res).toEqual(['badges', 'sprays', 'emote_icons', 'emote_textures', 'emote_data', 'particle_textures', 'particle_data', 'icons', 'misc', 'data'])
     expect(c.find((x) => x.id === 'weird')).toMatchObject({ label: 'Weird', icon: 'pi-box' })
     expect(c.find((x) => x.id === 'hat')).toMatchObject({ label: 'Hats', icon: 'pi-crown', count: 3 })
   })
-  it('hides the emote resource categories', () => {
-    const ids = cats().map((x) => x.id)
-    for (const h of ['emote_icons', 'emote_textures', 'emote_data']) expect(ids).not.toContain(h)
+  it('counts in every All exactly what the entries below it have', () => {
+    for (const s of allCounts(lp)) expect(s.all, s.section).toBe(s.sum)
   })
   it('label tables cover every resource category', () => {
     expect(Object.keys(RESOURCE_LABELS)).toHaveLength(10)
