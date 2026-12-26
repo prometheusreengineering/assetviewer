@@ -71,6 +71,7 @@ onMounted(() => describePage('/'))
           <a class="btn main big" :href="REPO" target="_blank" rel="noopener"><i class="pi pi-github" />See it on GitHub</a>
           <a class="btn line big" :href="`${REPO}/issues`" target="_blank" rel="noopener">Report a problem</a>
         </div>
+        <p class="fine">© 2026 Prometheus Reengineering · AGPL-3.0-or-later · <a :href="`${REPO}/blob/main/NOTICE.md`" target="_blank" rel="noopener">Legal notices</a></p>
       </div>
     </section>
   </main>
@@ -85,6 +86,8 @@ h2 { font-size: clamp(2.7rem, 5vw, 4.8rem); }
 em { font-style: normal; color: var(--p-primary-color); }
 .lead { margin: 0; max-width: 40rem; font-size: clamp(1.1rem, 1.4vw, 1.25rem); line-height: 1.6; color: var(--av-soft); }
 .fine { margin: 2rem 0 0; max-width: 40rem; font-size: var(--t-md); line-height: 1.6; color: var(--av-mute); }
+.fine a { color: var(--av-soft); }
+.fine a:hover { color: var(--av-text); }
 .acts { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 2rem; }
 .big { height: 3.25rem; padding: 0 1.6rem; font-size: 1rem; }
 .line { border: 1px solid var(--av-border); background: none; }

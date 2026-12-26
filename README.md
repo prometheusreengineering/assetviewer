@@ -50,4 +50,4 @@ The asset viewer is not affiliated with or endorsed by Lunar Client (Moonsworth)
 
 ## License
 
-AGPL-3.0-or-later © Prometheus Reengineering
+AGPL-3.0-or-later © Prometheus Reengineering, with additional terms in [NOTICE.md](NOTICE.md)

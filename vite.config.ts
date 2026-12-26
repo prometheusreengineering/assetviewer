@@ -14,9 +14,14 @@ const versionedCard = {
   },
 }
 
+/** Kept at the top of every script, minified or not. */
+const banner = '/*! Asset Viewer, Copyright (c) 2026 Prometheus Reengineering. AGPL-3.0-or-later, with additional terms: https://github.com/prometheusreengineering/assetviewer/blob/main/NOTICE.md */'
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [vue(), iconSubset(fileURLToPath(new URL('./src', import.meta.url))), versionedCard],
+  build: { rolldownOptions: { output: { postBanner: banner } } },
+  worker: { rolldownOptions: { output: { postBanner: banner } } },
   // PRIMEUI_LICENSE from .env is read at build time and embedded in the bundle.
   envPrefix: ['VITE_', 'PRIMEUI_'],
   // Neither the Dawn CDN nor PolyPlus's catalog sends CORS headers; production goes through worker/, dev through this.
