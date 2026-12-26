@@ -116,6 +116,7 @@ export const LUNAR_FILES: [string, FileBody][] = [
   ['cosmetics/cloaks/blue.webp', png(44, 68)],
   ['cosmetics/cloaks/blue.webp.mcmeta', { animation: { frametime: 2 } }],
   ['cosmetics/cloaks/blue/extra.webp', png(4, 4)],
+  ['cosmetics/cloaks/blue.shader.json', { uniforms: ['TimeSeconds'] }],
   ['cosmetics/models/hats/tophat/tophat.obj', OBJ],
   ['cosmetics/models/hats/tophat/textures/black.webp', png(16, 16)],
   ['cosmetics/misc/flat.webp', png(8, 8)],

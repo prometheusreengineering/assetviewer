@@ -57,7 +57,7 @@ export async function classify() {
   for (const p of files.keys()) {
     const r = rel(p)
     if (claim.has(p)) continue
-    const isExtra = /^cosmetics\/cloaks\/[^/]+\//.test(r) || /\.(obj|fsh)$/.test(r)
+    const isExtra = /^cosmetics\/cloaks\/[^/]+\//.test(r) || /\.(obj|fsh|shader\.json)$/.test(r)
     if (/^cosmetics\/(models|cloaks|wings)\//.test(r) && !isExtra && !r.endsWith('.mcmeta')) continue
     mark(p, r.endsWith('.mcmeta') ? 'dep:mcmeta' : 'resource')
   }

@@ -277,7 +277,7 @@ export async function loadLunarCatalog(): Promise<LunarCatalog> {
     // Model dependencies (geo, anim, textures) are reachable through their item and All files; the
     // rest of the cosmetics tree (shaders, cloak extras, stray models) is listed here.
     const r0 = full.slice(PREFIX.length)
-    const isExtra = /^cosmetics\/cloaks\/[^/]+\//.test(r0) || /\.(obj|fsh)$/.test(r0)
+    const isExtra = /^cosmetics\/cloaks\/[^/]+\//.test(r0) || /\.(obj|fsh|shader\.json)$/.test(r0)
     if (/^cosmetics\/(models|cloaks|wings)\//.test(r0) && !isExtra) continue
     if (full.endsWith('.mcmeta')) continue
     const rel = full.slice(PREFIX.length)
