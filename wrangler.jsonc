@@ -1,4 +1,4 @@
-// The deploy job in .github/workflows/ci.yml deploys this when a v* tag is pushed and the tests pass (npm run build, then wrangler deploy).
+// The deploy job in .github/workflows/release.yml deploys this when a v* tag is pushed and the tests pass (npm run build, then wrangler deploy).
 {
   "name": "assetviewer",
   "main": "worker/index.ts",
