@@ -27,8 +27,8 @@ A feature-rich, unofficial and non-affiliated asset viewer for the cosmetic prov
 - **Everything in 3D**: hats, cloaks, wings, pets, suits, auras and more, with their animations, and emotes played on a
   player with their props and particles.
 - **On your own skin**: any Minecraft skin, wide or slim arms, one cosmetic at a time or a full outfit, put
-  together while you browse or in the outfit builder. Essential outfits follow its own rules: items that can't be worn together, and parts hidden by other
-  cosmetics or by armor in any of its three armor modes.
+  together while you browse or in the outfit builder. Essential outfits follow its own rules: items that can't be worn
+  together, and parts hidden by other cosmetics or by armor in any of its three armor modes.
 - **Find and share**: search, filter and sort on any field, and the page's URL keeps the view so you can share it.
 - **Collections, compare and export**: save cosmetics to lists, compare them side by side, and download their source
   files as a ZIP.
@@ -46,7 +46,8 @@ A feature-rich, unofficial and non-affiliated asset viewer for the cosmetic prov
 This project is intended for educational purposes only. We are not responsible for any damage caused by this project.
 
 The asset viewer is not affiliated with or endorsed by Lunar Client (Moonsworth), Dawn Client (Feather), Essential
-(ModCore), PolyPlus (Polyfrost), Laby Client (LabyMedia), Badlion Client or their developers. Their cosmetics and assets belong to their owners.
+(ModCore), PolyPlus (Polyfrost), Laby Client (LabyMedia), Badlion Client or their developers. Their cosmetics
+and assets belong to their owners.
 
 ## License
 
