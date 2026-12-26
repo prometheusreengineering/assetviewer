@@ -173,6 +173,7 @@ describe('loadLunarCatalog: resources', () => {
     expect(res('cosmetics/models/gek/hats/crown/crown.fsh').kind).toBe('file')
     expect(res('cosmetics/models/hats/tophat/tophat.obj').kind).toBe('file')
     expect(res('cosmetics/cloaks/blue/extra.webp')).toMatchObject({ kind: 'image', item: { category: 'data' } })
+    expect(res('cosmetics/cloaks/blue.shader.json')).toMatchObject({ kind: 'file', item: { category: 'data' } })
   })
   it('a file without an extension gets its whole path as "ext" (known quirk)', () => {
     expect(res('cosmetics/index').item.fields.ext).toBe('cosmetics/index')
