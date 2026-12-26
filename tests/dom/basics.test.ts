@@ -130,6 +130,8 @@ describe('HomeView / ControlsHelp', () => {
     expect(wrapper.findAll('.part h2').map((h) => h.text())).toEqual(['Not affiliated.', 'Made by Prometheus.', 'Open source.'])
     expect(wrapper.findAll('a').map((a) => a.attributes('href'))).toContain('https://github.com/prometheusreengineering/assetviewer')
     expect(wrapper.findAll('a[target=_blank]').every((a) => a.attributes('rel') === 'noopener')).toBe(true)
+    expect(wrapper.find('.source .fine').text()).toBe('© 2026 Prometheus Reengineering · AGPL-3.0-or-later · Legal notices')
+    expect(wrapper.find('.source .fine a').attributes('href')).toMatch(/NOTICE\.md$/)
   })
   it('home searches every client, or opens all of them without words', async () => {
     const { wrapper, router } = await mountApp(HomeView, { path: '/' })
