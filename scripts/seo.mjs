@@ -28,6 +28,8 @@ const LOOKS = {
   polyplus: { wings: 'High Tech Wings', hats: 'Clockwork Hat' },
   laby: { wings: 'Archangel Wings', hats: 'Royal Crown' },
 }
+/** What the card of All providers shows some of. */
+const MIX = ['wings', 'hats', 'pets', 'backpacks', 'shields', 'masks']
 /** The details worth telling outside the viewer. */
 const FACTS = ['Released', 'Collection', 'Themes', 'Colors', 'Position', 'Attached to', 'Duration', 'Animated', 'Animated model', 'Animated texture', 'Variants', 'Author']
 /** Files each client's items are spread over. */
@@ -106,6 +108,10 @@ for (const id of PUBLIC) {
   })
   STATIC[id] = card(id, 'client', id, ids.filter(Boolean))
 }
+STATIC.all = card('all', 'category', 'all', MIX.flatMap((slug) => {
+  const items = clients.all.pages.find((p) => p.slug === slug)?.items ?? []
+  return [1, 2].flatMap((n) => items[Math.floor((items.length * n) / 3)]?.id ?? [])
+}), 'Cosmetics', 'Every client')
 for (const [id, client] of Object.entries(clients))
   for (const p of client.pages) {
     if (!p.items.length) continue
@@ -215,7 +221,7 @@ const maps = ['sitemap-pages.xml']
 
 for (const [id, client] of Object.entries(clients)) {
   const own = pick(STATIC[id])
-  const index = { name: client.name, card: own, pages: client.pages.map(({ id, slug, label, count, flat, card }) => ({ id, slug, label, count, flat: flat || undefined, card: pick(card, own) })) }
+  const index = { name: client.name, card: own, pages: client.pages.map(({ id, slug, label, count, flat, card }) => ({ id, slug, label, count, flat, card: pick(card, own) })) }
   await write(`seo/${id}/index.json`, index)
   const rows = []
   const shards = Array.from({ length: SHARDS }, () => ({}))

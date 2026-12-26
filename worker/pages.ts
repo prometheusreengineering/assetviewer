@@ -1,7 +1,7 @@
 // Every address answers with a page of its own: title, text and picture for search engines and for where the link is
 // shown, and what the page is about in its HTML, which the app then replaces. The words are the app's (pageText.ts), the
 // rest is in the small files the build wrote (scripts/seo.mjs). Without them a page has general words.
-import { categoryText, clientText, itemText, localText, outfitText, searchText, SITE_NAME, tabTitle, type PageText } from '../src/pageText'
+import { categoryText, clientText, flatText, itemText, localText, outfitText, searchText, SITE_NAME, tabTitle, type PageText } from '../src/pageText'
 import { ALL, PROVIDERS } from '../src/providers/meta'
 import { hashOf } from '../src/slugs'
 
@@ -19,7 +19,7 @@ interface PageEntry {
   label: string
   count: number
   /** Pictures or files rather than models. */
-  flat?: true
+  flat?: 'image' | 'file'
   card?: string
 }
 interface Index {
@@ -142,20 +142,20 @@ export async function pageFor(url: URL, read: Read): Promise<Page> {
   // By its address or, in older links, by the id the client has for it.
   const entry = index?.pages.find((p) => p.slug === asked) ?? index?.pages.find((p) => p.id === asked)
   const path = entry ? `/${id}/${entry.slug}` : main
-  if (search) return { text: searchText(client, search), path, index: false, crumbs: [[name, main]], things: [] }
+  if (search) return { text: searchText(client, search), path, card: entry?.card ?? index?.card, alt: `${client ?? 'Minecraft'} cosmetics`, index: false, crumbs: [[name, main]], things: [] }
   if (!entry || entry === all) {
     return {
       text: clientText(client, all?.count ?? 0),
       path: main,
       card: index?.card,
-      alt: client && `A player wearing ${client} cosmetics`,
+      alt: client ? `A player wearing ${client} cosmetics` : 'Cosmetics of every client',
       index: asked === 'everything',
       crumbs: [[name, main]],
       things: [],
       links: index && { title: 'Categories', list: index.pages.filter((p) => !p.flat && p !== all).map((p) => [`${p.label} (${p.count.toLocaleString('en-US')})`, `/${id}/${p.slug}`]) },
     }
   }
-  const text = categoryText(client, entry.label, entry.count)
+  const text = entry.flat ? flatText(client, entry.label, entry.count, entry.flat) : categoryText(client, entry.label, entry.count)
   const list = entry.flat ? undefined : await read<[path: string, name: string][]>(`seo/${id}/page-${entry.slug}.json`)
   return {
     text,
@@ -189,7 +189,8 @@ function content(page: Page): string {
 export function fillPage(html: string, page: Page, origin: string): string {
   const { text, card, index } = page
   const url = SITE + page.path
-  const picture = card ? `${origin}/cards/${encodeURI(card)}` : `${origin}/og.png`
+  // The home page's has a version in its address (vite.config.ts).
+  const picture = origin + (card ? `/cards/${encodeURI(card)}` : (/\/og\.png[^"]*/.exec(html)?.[0] ?? '/og.png'))
   const alt = page.alt ?? text.title
   // Functions, as a replacement text would read `$&` in a name as something else.
   const set = (re: RegExp, value: string) => (html = html.replace(re, (_, before: string, after: string) => before + value + after))

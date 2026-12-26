@@ -11,7 +11,7 @@ export const tabTitle = (title: string) => `${title} · ${SITE_NAME}`
 // Labels that are a place on the body, not a thing.
 const PLACES = /^(back|body|face|arms|shoulders|other)$/i
 /** "Hats" -> "hats", "Back" -> "back cosmetics". */
-export const things = (label: string) => (PLACES.test(label) ? `${label.toLowerCase()} cosmetics` : label.toLowerCase().replace('(2d)', '(2D)'))
+export const things = (label: string) => (PLACES.test(label) ? `${label.toLowerCase()} cosmetics` : label.toLowerCase())
 /** "Hats" -> "hat"; what comes in pairs stays as it is. */
 export function thing(label: string): string {
   const l = things(label)
@@ -32,6 +32,13 @@ export const categoryText = (client: string | undefined, label: string, n: numbe
   title: `${client ?? 'Minecraft'} ${things(label)}`,
   description: `${count(n, thing(label), things(label))} to view in 3D, try on and download.`,
 })
+/** A page of pictures or files. Some are called "Hats (2D)" or "All (Files)". */
+export function flatText(client: string | undefined, label: string, n: number, kind: 'image' | 'file'): PageText {
+  const [, name, extra] = /^(.*?)( \((?:2D|Files)\))?$/.exec(label)!
+  const many = kind === 'image' ? 'pictures' : 'files'
+  const what = name === 'All' ? many : !extra ? things(label) : kind === 'image' ? `2D ${things(name!)}` : `${thing(name!)} files`
+  return { title: `${client ?? 'Minecraft'} ${what}`, description: `${count(n, many.slice(0, -1), many)} to view and download.` }
+}
 export const itemText = (client: string, label: string, name: string): PageText => ({
   title: `${name}, ${client} ${thing(label)}`,
   description:

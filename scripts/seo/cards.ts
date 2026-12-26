@@ -201,7 +201,7 @@ const seo = {
           slug: e.slug,
           label: e.title,
           count: e.count,
-          flat: e.render !== '3d',
+          flat: e.render === '3d' ? undefined : e.render,
           items: items.map((it) => ({ id: it.id, slug: slugs?.get(it.id) ?? '', path: itemPath(p, it)!, name: it.name, facts: slugs ? (p.info?.(it) ?? {}) : {} })),
         })
       }

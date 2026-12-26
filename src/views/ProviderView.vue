@@ -27,7 +27,7 @@ import { needProvider, providers } from '../providers'
 import { ALL, PROVIDERS } from '../providers/meta'
 import { COLLECTION_PREFIX, FAV, mixesCategories, useCollections } from '../collections'
 import { askConfirm, askText, notify } from '../dialogs'
-import { categoryText, clientText, itemText, localText, outfitText } from '../pageText'
+import { categoryText, clientText, flatText, itemText, localText, outfitText } from '../pageText'
 import { sectionsOf, type Section } from '../sections'
 import { canonicalPath } from '../share'
 import { itemSlugs } from '../slugs'
@@ -145,9 +145,11 @@ watchEffect(() => {
     ? outfitText(client, [])
     : collection.value
       ? { ...all, title: `${collection.value.name} · ${provider.value.name}` }
-      : e && e.category !== 'everything'
-        ? categoryText(client, e.title, e.count)
-        : all
+      : e && e.render !== '3d'
+        ? flatText(client, e.title, e.count, e.render)
+        : e && e.category !== 'everything'
+          ? categoryText(client, e.title, e.count)
+          : all
   describePage(`/${props.provider}/${e?.slug ?? props.page ?? 'everything'}`, text)
 })
 

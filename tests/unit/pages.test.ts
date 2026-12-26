@@ -12,12 +12,13 @@ const HATS = { id: 'hat', slug: 'hats', label: 'Hats', count: 1234, card: 'lunar
 const build = (): Record<string, unknown> => ({
   '/seo/index.json': { outfit: 'outfit-1.jpg' },
   '/seo/essential/index.json': { card: 'essential-1.jpg', pages: [] },
+  '/seo/all/index.json': { card: 'all-1.jpg', pages: [{ id: 'everything', slug: 'everything', label: 'All', count: 9000 }] },
   '/seo/lunar/index.json': {
     card: 'lunar-1.jpg',
     pages: [
       { id: 'everything', slug: 'everything', label: 'All', count: 2000 },
       HATS,
-      { id: 'hat-2d', slug: 'hats-2d', label: 'Hats (2D)', count: 3, flat: true },
+      { id: 'hat-2d', slug: 'hats-2d', label: 'Hats (2D)', count: 3, card: 'lunar-1.jpg', flat: 'image' },
     ],
   },
   '/seo/lunar/page-hats.json': [['/lunar/hats/crown', 'Crown'], ['/lunar/hats/a-b', '<b>A & B</b>']],
@@ -134,6 +135,13 @@ describe('the page of an address', () => {
     }
   })
 
+  it('all clients together, and pictures', async () => {
+    for (const path of ['/all', '/all/everything']) expect((await page(path)).meta('og:image')).toBe('https://preview.example/cards/all-1.jpg')
+    const p = await page('/lunar/hats-2d')
+    expect(p.meta('og:title')).toBe('Lunar Client 2D hats')
+    expect(p.meta('og:description')).toBe('3 pictures to view and download.')
+  })
+
   it('an outfit says what is worn', async () => {
     const p = await page('/lunar/outfit?o=hat:1,cloak:nope')
     expect(p.title).toBe('An outfit with Crown · Asset Viewer')
@@ -142,10 +150,11 @@ describe('the page of an address', () => {
     expect((await page('/all/outfit?o=hat:lunar:1')).title).toBe('An outfit with Crown · Asset Viewer')
   })
 
-  it('a search says what for, with the home page picture', async () => {
+  it('a search says what for, with the picture of where it looks', async () => {
     const p = await page('/all/everything?q=%3Cwings%3E')
     expect(p.title).toBe('“&#60;wings&#62;” in every client · Asset Viewer')
-    expect(p.meta('og:image')).toBe('https://preview.example/og.png')
+    expect(p.meta('og:image')).toBe('https://preview.example/cards/all-1.jpg')
+    expect((await page('/lunar/hats?q=x')).meta('og:image')).toContain('/cards/lunar/hats-1.jpg')
     expect(p.meta('robots')).toMatch(/^noindex/)
   })
 

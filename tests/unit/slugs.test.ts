@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { categoryText, itemText, outfitText } from '../../src/pageText'
+import { categoryText, flatText, itemText, outfitText } from '../../src/pageText'
 import { itemSlugs, slugify } from '../../src/slugs'
 
 describe('readable addresses', () => {
@@ -25,6 +25,10 @@ describe('readable addresses', () => {
 describe('page texts', () => {
   it('read as sentences', () => {
     expect(categoryText('Lunar Client', 'Back', 1200)).toEqual({ title: 'Lunar Client back cosmetics', description: '1,200 back cosmetics to view in 3D, try on and download.' })
+    expect(flatText('Lunar Client', 'All (Files)', 658, 'file')).toEqual({ title: 'Lunar Client files', description: '658 files to view and download.' })
+    expect(flatText(undefined, 'All (2D)', 376, 'image').title).toBe('Minecraft pictures')
+    expect(flatText('Lunar Client', 'Hats (2D)', 1, 'image')).toEqual({ title: 'Lunar Client 2D hats', description: '1 picture to view and download.' })
+    expect(flatText('Lunar Client', 'Badges', 49, 'image').title).toBe('Lunar Client badges')
     expect(itemText('Lunar Client', 'Hats', 'Crown').title).toBe('Crown, Lunar Client hat')
     expect(itemText('Lunar Client', 'Wings', 'Air').title).toBe('Air, Lunar Client wings')
     expect(itemText('Lunar Client', 'Emotes', 'Bow').description).toContain('Watch the Bow emote')
