@@ -73,7 +73,7 @@ is in the run summary, and in one comment on the branch's pull request). Preview
 When Lunar Client publishes new asset indexes, `.github/workflows/update-indexes.yml` (nightly) puts them into the
 latest release, tests and deploys that, and commits them to `main`. By hand: `node scripts/update-indexes.mjs`.
 
-To release, write the notes in `.github/release-notes/v<version>.md` (in [the pattern every release follows](https://github.com/prometheusreengineering/.github/blob/main/RELEASE_NOTES.md)), commit them to `main`, then push a tag like
+To release, set the version in `package.json` and `package-lock.json` (`npm version --no-git-tag-version <version>`), write the notes in `.github/release-notes/v<version>.md` (in [the pattern every release follows](https://github.com/prometheusreengineering/.github/blob/main/RELEASE_NOTES.md)), commit both to `main`, then push a tag like
 `v1.2.0`:
 
 ```sh
