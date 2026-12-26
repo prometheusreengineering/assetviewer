@@ -1,11 +1,22 @@
 import vue from '@vitejs/plugin-vue'
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import { iconSubset } from './scripts/iconSubset.ts'
 
+/** Discord and others keep a picture for its address, so the home page's changes with what it shows. */
+const versionedCard = {
+  name: 'versioned-card',
+  transformIndexHtml: (html: string) => {
+    const v = createHash('sha1').update(readFileSync(new URL('./public/og.png', import.meta.url))).digest('hex').slice(0, 8)
+    return html.replaceAll('/og.png"', `/og.png?v=${v}"`)
+  },
+}
+
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [vue(), iconSubset(fileURLToPath(new URL('./src', import.meta.url)))],
+  plugins: [vue(), iconSubset(fileURLToPath(new URL('./src', import.meta.url))), versionedCard],
   // PRIMEUI_LICENSE from .env is read at build time and embedded in the bundle.
   envPrefix: ['VITE_', 'PRIMEUI_'],
   // Neither the Dawn CDN nor PolyPlus's catalog sends CORS headers; production goes through worker/, dev through this.
