@@ -129,3 +129,26 @@ jobs:
           git fetch -q "$REMOTE" main
           git rebase -q FETCH_HEAD
           git push -q "$REMOTE" HEAD:refs/heads/main
+
+  # One issue stays open while the nightly run fails, as for CI's daily run: opened by the first failure, closed by the
+  # next run that passes, one started by hand included. One that ran out of time can count as cancelled.
+  issue:
+    needs: update
+    if: always() && (needs.update.result == 'success' || (needs.update.result != 'skipped' && github.event_name == 'schedule'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: prometheusreengineering/.github
+          ref: v1
+          sparse-checkout: ci
+          persist-credentials: false
+      - run: python3 -I ci/pr_report.py issue --workflow "$GITHUB_WORKFLOW" --conclusion "$RESULT" --details "$RUN_URL"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.update.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
