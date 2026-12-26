@@ -4,10 +4,8 @@ import '@fontsource-variable/space-grotesk'
 import { AmbientLight, DirectionalLight, PerspectiveCamera, Scene, WebGLRenderer } from 'three'
 import { loadProvider } from '../../src/providers'
 import { describe, PROVIDERS } from '../../src/providers/meta'
-import { sectionsOf } from '../../src/sections'
-import { itemSlugs } from '../../src/slugs'
-import { itemPath } from '../../src/share'
 import type { CosmeticItem, CosmeticProvider, LoadedModel } from '../../src/providers/types'
+import { pagesOf } from './pages'
 
 const W = 1200
 const H = 630
@@ -190,22 +188,7 @@ const seo = {
   /** The pages of a client, and the items that have one of their own (3D ones). */
   async catalog(id: string) {
     const p = await catalogOf(id)
-    const pages = []
-    for (const s of sectionsOf(p))
-      for (const e of s.list) {
-        const items = e.render !== '3d' || e.category === 'everything' ? [] : p.items(e.category).filter((it) => it.render === '3d')
-        // The pages of All providers show other clients' items, whose own pages are elsewhere.
-        const slugs = id === 'all' ? undefined : itemSlugs(items)
-        pages.push({
-          id: e.id,
-          slug: e.slug,
-          label: e.title,
-          count: e.count,
-          flat: e.render === '3d' ? undefined : e.render,
-          items: items.map((it) => ({ id: it.id, slug: slugs?.get(it.id) ?? '', path: itemPath(p, it)!, name: it.name, facts: slugs ? (p.info?.(it) ?? {}) : {} })),
-        })
-      }
-    return { name: p.name, pages }
+    return { name: p.name, pages: pagesOf(p) }
   },
   async item(provider: string, id: string, sub: string) {
     const p = await catalogOf(provider)
