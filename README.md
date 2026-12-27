@@ -9,9 +9,9 @@ A feature-rich, unofficial and non-affiliated asset viewer for the cosmetic prov
 [Badlion Client](https://github.com/prometheusreengineering/minecraft-badlion). Open it at
 [assetviewer.prometheusreengineer.ing](https://assetviewer.prometheusreengineer.ing).
 
-[![Discord](https://img.shields.io/discord/1197794960985043034?style=for-the-badge&label=Discord&color=rgb(88%2C%20101%2C%20242)%20)](https://discord.gg/BFDWmPfmXg)
-[![Unit tests](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fprometheusreengineering%2Fassetviewer%2Fbadges%2Funit-tests.json&style=for-the-badge)](https://github.com/prometheusreengineering/assetviewer/actions/workflows/ci.yml)
-[![Coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fprometheusreengineering%2Fassetviewer%2Fbadges%2Fcoverage.json&style=for-the-badge)](https://github.com/prometheusreengineering/assetviewer/actions/workflows/ci.yml)
+[![Discord](https://raw.githubusercontent.com/prometheusreengineering/.github/badges/discord.svg)](https://discord.gg/BFDWmPfmXg)
+[![Unit tests](https://raw.githubusercontent.com/prometheusreengineering/assetviewer/badges/unit-tests.svg)](https://github.com/prometheusreengineering/assetviewer/actions/workflows/ci.yml)
+[![Coverage](https://raw.githubusercontent.com/prometheusreengineering/assetviewer/badges/coverage.svg)](https://github.com/prometheusreengineering/assetviewer/actions/workflows/ci.yml)
 
 ## Features
 
