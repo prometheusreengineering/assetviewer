@@ -1,12 +1,12 @@
 # assetviewer
 
 A feature-rich, unofficial and non-affiliated asset viewer for the cosmetic providers the Prometheus patches unlock:
-[Lunar Client](https://github.com/prometheusreengineering/minecraft-lunar),
-[Essential](https://github.com/prometheusreengineering/minecraft-essential),
-[Dawn Client](https://github.com/prometheusreengineering/minecraft-dawn),
-[PolyPlus](https://github.com/prometheusreengineering/minecraft-polyplus),
-[Laby Client](https://github.com/prometheusreengineering/minecraft-labyclient) and
-[Badlion Client](https://github.com/prometheusreengineering/minecraft-badlion). Open it at
+[Lunar Client](https://github.com/prometheusreengineering/lunar),
+[Essential](https://github.com/prometheusreengineering/essential),
+[Dawn Client](https://github.com/prometheusreengineering/dawn),
+[PolyPlus](https://github.com/prometheusreengineering/polyplus),
+[Laby Client](https://github.com/prometheusreengineering/labyclient) and
+[Badlion Client](https://github.com/prometheusreengineering/badlion). Open it at
 [assetviewer.prometheusreengineer.ing](https://assetviewer.prometheusreengineer.ing).
 
 [![Discord](https://img.shields.io/discord/1197794960985043034?style=for-the-badge&label=Discord&color=rgb(88%2C%20101%2C%20242)%20)](https://discord.gg/BFDWmPfmXg)
